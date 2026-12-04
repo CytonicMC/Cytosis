@@ -103,6 +103,10 @@ public class BanCommand extends CytosisCommand {
                 handleRankCheckError(sender, player, throwable);
                 return;
             }
+            if (playerRank == null) {
+                handleRankCheckError(sender, player, new IllegalStateException("Rank lookup returned no result"));
+                return;
+            }
 
             if (playerRank.isStaff()) {
                 sender.sendMessage(Msg.mm("%s cannot be banned!", player));

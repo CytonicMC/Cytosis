@@ -94,6 +94,10 @@ public class MuteCommand extends CytosisCommand {
                     Logger.error("error", throwable2);
                     return;
                 }
+                if (playerRank == null) {
+                    actor.error("An error occurred whilst finding %s's rank!", target);
+                    return;
+                }
                 if (playerRank.isStaff()) {
                     actor.whoops("%s cannot be muted!", target);
                     return;
