@@ -42,12 +42,7 @@ public class PartyPacketsPublisher {
                     future.completeExceptionally(throwable);
                     return;
                 }
-                if (response == null) {
-                    future.completeExceptionally(
-                        new IllegalStateException("Party invite request returned no response"));
-                    return;
-                }
-                future.complete(response);
+                future.complete(response == null ? internalError() : response);
             });
 
         return future;
@@ -73,12 +68,7 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
-            if (response == null) {
-                future.completeExceptionally(
-                    new IllegalStateException("Party invite accept returned no response"));
-                return;
-            }
-            future.complete(response);
+            future.complete(response == null ? internalError() : response);
         });
         return future;
     }
@@ -96,12 +86,7 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
-            if (response == null) {
-                future.completeExceptionally(
-                    new IllegalStateException("Party leave request returned no response"));
-                return;
-            }
-            future.complete(response);
+            future.complete(response == null ? internalError() : response);
         });
         return future;
     }
@@ -113,11 +98,7 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
-            if (response == null) {
-                future.completeExceptionally(new IllegalStateException("Party request returned no response"));
-                return;
-            }
-            future.complete(response);
+            future.complete(response == null ? internalError() : response);
         });
         return future;
     }
@@ -129,12 +110,7 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
-            if (response == null) {
-                future.completeExceptionally(new IllegalStateException("Party request returned no response"));
-                return;
-            }
-
-            future.complete(response);
+            future.complete(response == null ? internalError() : response);
         });
         return future;
     }
@@ -147,13 +123,12 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
-            if (response == null) {
-                future.completeExceptionally(
-                    new IllegalStateException("Party state request returned no response"));
-                return;
-            }
-            future.complete(response);
+            future.complete(response == null ? internalError() : response);
         });
         return future;
+    }
+
+    private static GenericResponse internalError() {
+        return new GenericResponse(false, "INTERNAL_ERROR");
     }
 }
