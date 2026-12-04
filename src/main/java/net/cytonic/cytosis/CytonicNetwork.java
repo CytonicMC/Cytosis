@@ -76,7 +76,13 @@ public class CytonicNetwork implements Bootstrappable {
                 return null;
             });
 
-        gdb.isBanned(uuid).thenAccept(banData -> bannedPlayers.put(uuid, banData)).exceptionally(throwable -> {
+        gdb.isBanned(uuid).thenAccept(banData -> {
+            if (banData.isBanned()) {
+                bannedPlayers.put(uuid, banData);
+            } else {
+                bannedPlayers.remove(uuid);
+            }
+        }).exceptionally(throwable -> {
             Logger.error("An error occurred whilst loading bans!", throwable);
             return null;
         });
@@ -155,7 +161,9 @@ public class CytonicNetwork implements Bootstrappable {
             cachedPlayerRanks.put(p.uuid(), p.rank());
 
             if (p.banData() != null) {
-                if (p.banData().expiry() != null && p.banData().expiry().isBefore(Instant.now())) {
+                if (!p.banData().isBanned()) {
+                    bannedPlayers.remove(p.uuid());
+                } else if (p.banData().expiry() != null && p.banData().expiry().isBefore(Instant.now())) {
                     this.gdb.unbanPlayer(p.uuid());
                     RedisDatabase redis = cytosisContext.getComponent(RedisDatabase.class);
                     redis.removeFromGlobalHash("banned_players", p.uuid().toString());

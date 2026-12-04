@@ -51,6 +51,7 @@ public class UnbanCommand extends CytosisCommand {
                     actor.error("An error occurred whilst unbanning %s!", player);
                     return;
                 }
+                network.getBannedPlayers().remove(uuid);
                 Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_UNBAN, Msg.snoop(snoop));
                 actor.sendMessage(Msg.greenSplash("UNBANNED!", "%s was successfully unbanned!", player));
             });

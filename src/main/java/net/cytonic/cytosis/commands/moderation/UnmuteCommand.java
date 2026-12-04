@@ -59,6 +59,7 @@ public class UnmuteCommand extends CytosisCommand {
                     actor.error("An error occurred whilst unmuting %s!", player);
                     return;
                 }
+                network.getMutedPlayers().remove(uuid);
                 Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_UNMUTE, Msg.snoop(snoop));
                 actor.sendMessage(Msg.greenSplash("UNMUTED", "%s was successfully unmuted!", player));
             });
