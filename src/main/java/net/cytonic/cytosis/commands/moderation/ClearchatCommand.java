@@ -28,7 +28,7 @@ public class ClearchatCommand extends CytosisCommand {
                         online.sendMessage(Msg.green("Chat has been cleared by ").append(player.formattedName())
                             .append(Msg.green("!")));
                     } else {
-                        for (int i = 0; i < 250; i++) {
+                        for (int i = 0; i < 100; i++) {
                             online.sendMessage("");
                         }
                     }
