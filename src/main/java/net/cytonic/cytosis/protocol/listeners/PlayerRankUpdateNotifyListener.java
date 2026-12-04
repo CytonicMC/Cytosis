@@ -28,18 +28,19 @@ public class PlayerRankUpdateNotifyListener implements NotifyListener<Packet> {
             return;
         }
 
-        Cytosis.get(GlobalDatabase.class).getPlayerRank(message.player()).whenComplete((authoritativeRank, throwable) -> {
-            if (throwable != null) {
-                Logger.error("Failed to validate player rank update for " + message.player(), throwable);
-                return;
-            }
-            if (authoritativeRank != requestedRank) {
-                Logger.warn("Ignoring non-authoritative rank update for %s", message.player());
-                return;
-            }
+        Cytosis.get(GlobalDatabase.class).getPlayerRank(message.player())
+            .whenComplete((authoritativeRank, throwable) -> {
+                if (throwable != null) {
+                    Logger.error("Failed to validate rank update for " + message.player(), throwable);
+                    return;
+                }
+                if (authoritativeRank != requestedRank) {
+                    Logger.warn("Ignoring non-authoritative rank update for %s", message.player());
+                    return;
+                }
 
-            applyRank(message, requestedRank);
-        });
+                applyRank(message, requestedRank);
+            });
     }
 
     private void applyRank(Packet message, PlayerRank rank) {
