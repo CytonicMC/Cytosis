@@ -35,6 +35,10 @@ public class FriendPacketsPublisher {
                 Logger.error("Failed to send friend request", throwable);
                 return;
             }
+            if (response == null) {
+                player.error("An error occurred whilst sending your friend request!");
+                return;
+            }
             if (response.success()) {
                 return;
             }
@@ -73,6 +77,13 @@ public class FriendPacketsPublisher {
             Logger.error("Internal error upon processing a friend acceptance.", throwable);
             return;
         }
+        if (response == null) {
+            if (recipient != null) {
+                Cytosis.getPlayer(recipient).ifPresent(p -> p.error("Failed to process your friend request!"));
+            }
+            Logger.error("Friend acceptance completed without a response.");
+            return;
+        }
         if (response.success()) {
             return;
         }
@@ -108,6 +119,14 @@ public class FriendPacketsPublisher {
                     player -> player.error("Failed to process declining your friend request!"));
             }
             Logger.error("Internal error upon processing a friend decline.", throwable);
+            return;
+        }
+        if (response == null) {
+            if (recipient != null) {
+                Cytosis.getPlayer(recipient)
+                    .ifPresent(p -> p.error("Failed to process declining your friend request!"));
+            }
+            Logger.error("Friend decline completed without a response.");
             return;
         }
 
