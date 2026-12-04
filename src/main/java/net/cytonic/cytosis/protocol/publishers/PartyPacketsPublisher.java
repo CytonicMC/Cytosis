@@ -42,6 +42,11 @@ public class PartyPacketsPublisher {
                     future.completeExceptionally(throwable);
                     return;
                 }
+                if (response == null) {
+                    future.completeExceptionally(
+                        new IllegalStateException("Party invite request returned no response"));
+                    return;
+                }
                 future.complete(response);
             });
 
@@ -68,6 +73,11 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
+            if (response == null) {
+                future.completeExceptionally(
+                    new IllegalStateException("Party invite accept returned no response"));
+                return;
+            }
             future.complete(response);
         });
         return future;
@@ -86,6 +96,11 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
+            if (response == null) {
+                future.completeExceptionally(
+                    new IllegalStateException("Party leave request returned no response"));
+                return;
+            }
             future.complete(response);
         });
         return future;
@@ -96,6 +111,10 @@ public class PartyPacketsPublisher {
         new PartyOnePlayerProtocolObject.Packet(party.getId(), sender).request(subj, (response, throwable) -> {
             if (throwable != null) {
                 future.completeExceptionally(throwable);
+                return;
+            }
+            if (response == null) {
+                future.completeExceptionally(new IllegalStateException("Party request returned no response"));
                 return;
             }
             future.complete(response);
@@ -110,6 +129,10 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
+            if (response == null) {
+                future.completeExceptionally(new IllegalStateException("Party request returned no response"));
+                return;
+            }
 
             future.complete(response);
         });
@@ -122,6 +145,11 @@ public class PartyPacketsPublisher {
         new PartyStateProtocolObject.Packet(party, sender, state).request(subj, (response, throwable) -> {
             if (throwable != null) {
                 future.completeExceptionally(throwable);
+                return;
+            }
+            if (response == null) {
+                future.completeExceptionally(
+                    new IllegalStateException("Party state request returned no response"));
                 return;
             }
             future.complete(response);
