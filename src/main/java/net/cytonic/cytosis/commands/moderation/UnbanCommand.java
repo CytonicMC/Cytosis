@@ -14,6 +14,7 @@ import net.cytonic.cytosis.commands.utils.CommandUtils;
 import net.cytonic.cytosis.commands.utils.CytosisCommand;
 import net.cytonic.cytosis.config.Snoops;
 import net.cytonic.cytosis.data.GlobalDatabase;
+import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.managers.SnooperManager;
 import net.cytonic.cytosis.player.CytosisPlayer;
 import net.cytonic.cytosis.utils.Msg;
@@ -44,10 +45,15 @@ public class UnbanCommand extends CytosisCommand {
             Component snoop = actor.formattedName().append(Msg.mm("<gray> unbanned ")).append(SnoopUtils.toTarget(uuid))
                 .append(Msg.mm("<gray>."));
 
-            Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_UNBAN, Msg.snoop(snoop));
-            Cytosis.get(GlobalDatabase.class).unbanPlayer(uuid);
-
-            sender.sendMessage(Msg.greenSplash("UNBANNED!", "%s was successfully unbanned!", player));
+            Cytosis.get(GlobalDatabase.class).unbanPlayer(uuid).whenComplete((_, throwable) -> {
+                if (throwable != null) {
+                    Logger.error("Failed to unban player " + uuid, throwable);
+                    actor.error("An error occurred whilst unbanning %s!", player);
+                    return;
+                }
+                Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_UNBAN, Msg.snoop(snoop));
+                actor.sendMessage(Msg.greenSplash("UNBANNED!", "%s was successfully unbanned!", player));
+            });
         }, playerArg);
     }
 
