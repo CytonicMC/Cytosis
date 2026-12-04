@@ -297,9 +297,11 @@ public class GlobalDatabase implements Bootstrappable {
                     throw new IllegalStateException("The database must be connected to mute players.");
                 }
                 try (Connection conn = getConnection()) {
-                    PreparedStatement ps = conn.prepareStatement(
-                        "INSERT INTO cytonic_mutes (uuid, to_expire) VALUES (?,?) "
-                            + "ON CONFLICT (uuid) DO UPDATE SET to_expire = EXCLUDED.to_expire");
+                    PreparedStatement ps = conn.prepareStatement("""
+                        INSERT INTO cytonic_mutes (uuid, to_expire)
+                        VALUES (?,?)
+                        ON CONFLICT (uuid) DO UPDATE SET to_expire = EXCLUDED.to_expire
+                        """);
                     ps.setObject(1, uuid);
                     ps.setString(2, toExpire == null ? null : toExpire.toString());
                     ps.executeUpdate();
@@ -468,8 +470,13 @@ public class GlobalDatabase implements Bootstrappable {
                 throw new IllegalStateException("The database must be connected to ban players.");
             }
             try (Connection conn = getConnection()) {
-                PreparedStatement ps = conn.prepareStatement(
-                    "INSERT INTO cytonic_bans (uuid, to_expire, reason) VALUES (?,?,?) ON CONFLICT (uuid) DO UPDATE SET to_expire = EXCLUDED.to_expire, reason = EXCLUDED.reason");
+                PreparedStatement ps = conn.prepareStatement("""
+                    INSERT INTO cytonic_bans (uuid, to_expire, reason)
+                    VALUES (?,?,?)
+                    ON CONFLICT (uuid) DO UPDATE SET
+                        to_expire = EXCLUDED.to_expire,
+                        reason = EXCLUDED.reason
+                    """);
                 ps.setObject(1, uuid);
                 ps.setString(2, toExpire == null ? null : toExpire.toString());
                 ps.setString(3, reason);
@@ -519,7 +526,8 @@ public class GlobalDatabase implements Bootstrappable {
                                 BanData banData = new BanData(rs.getString("reason"), expiry, true);
                                 future.complete(banData);
                             } catch (Exception e) {
-                                Logger.error("An error occurred whilst determining if the player " + uuid + " is banned.",
+                                Logger.error("An error occurred whilst determining if the player " + uuid
+                                    + " is banned.",
                                     e);
                                 future.complete(new BanData(null, null, true));
                             }
