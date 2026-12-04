@@ -292,18 +292,21 @@ public class GlobalDatabase implements Bootstrappable {
     public CompletableFuture<Void> mutePlayer(UUID uuid, Instant toExpire) {
         CompletableFuture<Void> future = new CompletableFuture<>();
         worker.submit(() -> {
-            if (!isConnected()) {
-                throw new IllegalStateException("The database must be connected to mute players.");
-            }
-            try (Connection conn = getConnection()) {
+            try {
+                if (!isConnected()) {
+                    throw new IllegalStateException("The database must be connected to mute players.");
+                }
+                try (Connection conn = getConnection()) {
+                    PreparedStatement ps = conn.prepareStatement(
+                        "INSERT INTO cytonic_mutes (uuid, to_expire) VALUES (?,?) "
+                            + "ON CONFLICT (uuid) DO UPDATE SET to_expire = EXCLUDED.to_expire");
+                    ps.setObject(1, uuid);
+                    ps.setString(2, toExpire == null ? null : toExpire.toString());
+                    ps.executeUpdate();
+                }
                 Cytosis.get(CytonicNetwork.class).getMutedPlayers().put(uuid, true);
-                PreparedStatement ps = conn.prepareStatement(
-                    "INSERT INTO cytonic_mutes (uuid, to_expire) VALUES (?,?) ON CONFLICT (uuid) DO UPDATE SET to_expire = EXCLUDED.to_expire");
-                ps.setObject(1, uuid);
-                ps.setString(2, toExpire == null ? null : toExpire.toString());
-                ps.executeUpdate();
                 future.complete(null);
-            } catch (SQLException e) {
+            } catch (Exception e) {
                 Logger.error("An error occurred whilst muting the player " + uuid + ".", e);
                 future.completeExceptionally(e);
             }
