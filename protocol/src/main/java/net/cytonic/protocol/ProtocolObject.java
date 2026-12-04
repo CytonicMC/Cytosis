@@ -25,11 +25,14 @@ public abstract class ProtocolObject<T, R> implements Serializable<T>, ReturnSer
                     onResponse.accept(null, new IllegalStateException("NATS request completed without a response"));
                     return;
                 }
+                final R response;
                 try {
-                    onResponse.accept(deserializeReturnFromString(new String(bytes)), null);
+                    response = deserializeReturnFromString(new String(bytes));
                 } catch (RuntimeException e) {
                     onResponse.accept(null, e);
+                    return;
                 }
+                onResponse.accept(response, null);
             });
     }
 }
