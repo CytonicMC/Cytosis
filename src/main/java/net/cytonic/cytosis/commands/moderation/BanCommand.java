@@ -138,7 +138,7 @@ public class BanCommand extends CytosisCommand {
         new PlayerKickNotifyPacket.Packet(uuid, KickReason.BANNED, Msg.formatBanMessage(banData)).publish();
 
         String durationText = dur == null ? "permanently" : DurationParser.unparseFull(dur);
-                actor.sendMessage(Msg.mm("<green>%s was successfully banned for %s.", player, durationText));
+        actor.sendMessage(Msg.mm("<green>%s was successfully banned for %s.", player, durationText));
 
         sendBanSnoop(actor, uuid, reason, dur);
     }
