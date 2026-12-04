@@ -418,8 +418,10 @@ public class PartyManager implements Bootstrappable {
                 partyId.toString());
             return;
         }
-        if (!cn.getCachedPlayerRanks().get(sender).isHigherOrEqualTo(PlayerRank.ADMIN)) {
+        PlayerRank senderRank = cn.getCachedPlayerRanks().get(sender);
+        if (senderRank == null || !senderRank.isHigherOrEqualTo(PlayerRank.ADMIN)) {
             Logger.warn("Non admin player %s attempted to yoink a party", sender.toString());
+            return;
         }
 
         Party party = parties.get(partyId);
