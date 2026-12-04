@@ -10,6 +10,8 @@ import net.minestom.server.coordinate.Point;
 import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.EntityPose;
 import net.minestom.server.entity.Metadata;
+import net.minestom.server.entity.MetadataDef;
+import net.minestom.server.entity.MetadataDef.Entry.BitMask;
 import net.minestom.server.entity.metadata.animal.ArmadilloMeta;
 import net.minestom.server.entity.metadata.animal.ChickenVariant;
 import net.minestom.server.entity.metadata.animal.CowVariant;
@@ -54,25 +56,25 @@ public class MetadataPacketBuilder {
     }
 
     public boolean isOnFire() {
-        return getBitmask((byte) 0x01);
+        return getBitmask(MetadataDef.IS_ON_FIRE);
     }
 
     public MetadataPacketBuilder setOnFire(boolean enable) {
-        return setBitmask(enable, (byte) 0x01);
+        return setBitmask(enable, MetadataDef.IS_ON_FIRE);
     }
 
-    private MetadataPacketBuilder setBitmask(boolean enable, byte bit) {
-        Metadata.Entry<@NotNull Byte> entry = (Metadata.Entry<@NotNull Byte>) entries.get(0);
-        if (entry == null) {
-            entry = Metadata.Byte(bit);
-        }
-        byte flags = entry.value();
-        if (enable) {
-            flags |= bit;
+    private MetadataPacketBuilder setBitmask(boolean enable, MetadataDef.Entry<Boolean> flag) {
+        BitMask bitMask = (BitMask) flag;
+        Metadata.Entry<@NotNull Byte> entry = (Metadata.Entry<@NotNull Byte>) entries.get(flag.index());
+        byte flags = entry == null ? 0 : entry.value();
+        if (enable != flag.defaultValue()) {
+            flags |= bitMask.bitMask();
+        } else if (entry != null) {
+            flags &= (byte) ~bitMask.bitMask();
         } else {
-            flags &= (byte) ~bit;
+            return this;
         }
-        return setByte(0, flags);
+        return setByte(flag.index(), flags);
     }
 
     public MetadataPacketBuilder setByte(int index, byte value) {
@@ -80,61 +82,63 @@ public class MetadataPacketBuilder {
         return this;
     }
 
-    private boolean getBitmask(byte bit) {
-        Metadata.Entry<@NotNull Byte> entry = (Metadata.Entry<@NotNull Byte>) entries.get(0);
+    private boolean getBitmask(MetadataDef.Entry<Boolean> flag) {
+        BitMask bitMask = (BitMask) flag;
+        Metadata.Entry<@NotNull Byte> entry = (Metadata.Entry<@NotNull Byte>) entries.get(flag.index());
         if (entry == null) {
-            return false;
+            return flag.defaultValue();
         }
 
-        return (entry.value() & bit) != 0;
+        boolean bitSet = (entry.value() & bitMask.bitMask()) != 0;
+        return bitMask.defaultValue() ? !bitSet : bitSet;
     }
 
     public boolean isSneaking() {
-        return getBitmask((byte) 0x02);
+        return getBitmask(MetadataDef.IS_CROUCHING);
     }
 
     public MetadataPacketBuilder setSneaking(boolean enable) {
-        return setBitmask(enable, (byte) 0x02);
+        return setBitmask(enable, MetadataDef.IS_CROUCHING);
     }
 
     public boolean isSprinting() {
-        return getBitmask((byte) 0x08);
+        return getBitmask(MetadataDef.IS_SPRINTING);
     }
 
     public MetadataPacketBuilder setSprinting(boolean enable) {
-        return setBitmask(enable, (byte) 0x08);
+        return setBitmask(enable, MetadataDef.IS_SPRINTING);
     }
 
     public boolean isSwimming() {
-        return getBitmask((byte) 0x10);
+        return getBitmask(MetadataDef.IS_SWIMMING);
     }
 
     public MetadataPacketBuilder setSwimming(boolean enable) {
-        return setBitmask(enable, (byte) 0x10);
+        return setBitmask(enable, MetadataDef.IS_SWIMMING);
     }
 
     public boolean isInvisible() {
-        return getBitmask((byte) 0x20);
+        return getBitmask(MetadataDef.IS_INVISIBLE);
     }
 
     public MetadataPacketBuilder setInvisible(boolean enable) {
-        return setBitmask(enable, (byte) 0x20);
+        return setBitmask(enable, MetadataDef.IS_INVISIBLE);
     }
 
     public boolean isGlowing() {
-        return getBitmask((byte) 0x40);
+        return getBitmask(MetadataDef.HAS_GLOWING_EFFECT);
     }
 
     public MetadataPacketBuilder setGlowing(boolean enable) {
-        return setBitmask(enable, (byte) 0x40);
+        return setBitmask(enable, MetadataDef.HAS_GLOWING_EFFECT);
     }
 
     public boolean isFlyingWithElytra() {
-        return getBitmask((byte) 0x80);
+        return getBitmask(MetadataDef.IS_FLYING_WITH_ELYTRA);
     }
 
     public MetadataPacketBuilder setFlyingWithElytra(boolean enable) {
-        return setBitmask(enable, (byte) 0x80);
+        return setBitmask(enable, MetadataDef.IS_FLYING_WITH_ELYTRA);
     }
 
     public MetadataPacketBuilder setVarInt(int index, int value) {
