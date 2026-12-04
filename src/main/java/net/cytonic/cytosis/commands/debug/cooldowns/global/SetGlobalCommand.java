@@ -48,7 +48,7 @@ public class SetGlobalCommand extends CytosisCommand {
 
             Instant expiry = DurationParser.parseInstant(String.join(" ", duration));
             if (expiry == null) {
-                player.whoops("Cooldowns require a finite expiry; -1 is only valid for permanent punishments.");
+                player.whoops("Invalid cooldown expiry. The -1 permanent duration is not supported here.");
                 return;
             }
             Key node = Key.key(context.get(nodeArg));
