@@ -47,6 +47,10 @@ public class SetPersonalCommand extends CytosisCommand {
             }
 
             Instant expiry = DurationParser.parseInstant(String.join(" ", duration));
+            if (expiry == null) {
+                player.whoops("Invalid cooldown expiry. The -1 permanent duration is not supported here.");
+                return;
+            }
             Key node = Key.key(context.get(nodeArg));
             ncm.setPersonal(player.getUuid(), node, expiry);
             player.success("Set your personal cooldown <yellow>'%s'</yellow> to expire in %s.",

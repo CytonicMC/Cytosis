@@ -66,7 +66,6 @@ graalvmNative {
         named("main") {
             buildArgs(
                 listOf(
-                    "-DSERVER_SECRET=${System.getenv("SERVER_SECRET") ?: "testsecret"}",
                     "--enable-native-access=ALL-UNNAMED", "--enable-monitoring=jfr",
                     "--features=net.cytonic.cytosis.nativeimage.NativeImageFeature",
                     "-H:+UseCompressedReferences", "-R:MaxHeapSize=200m",

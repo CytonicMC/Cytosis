@@ -25,6 +25,7 @@ public class CircularLoopingEffect extends LoopingEffect {
     private final double phaseShift;
     private double radius;
     private Point offset;
+    private double cachedRadius;
     private int currentTick = 0;
     private double currentAngle = 0;
     private Point last;
@@ -55,6 +56,9 @@ public class CircularLoopingEffect extends LoopingEffect {
         Function<Double, Point> offsetFunc, Function<Double, Double> radiusFunc, ParticleSupplier particleSupplier,
         BridgingStrategy bridge, double phaseOffset) {
         super(posSupplier);
+        if (resolution <= 0) {
+            throw new IllegalArgumentException("Resolution must be greater than zero");
+        }
         this.resolution = resolution;
         this.particleSupplier = particleSupplier;
         this.offsetFunc = offsetFunc;
@@ -99,6 +103,7 @@ public class CircularLoopingEffect extends LoopingEffect {
     }
 
     private void cachePositions() {
+        cachedRadius = radius;
         for (int i = 0; i < resolution; i++) {
             cachedPositions[i] = calculatePos(i * increment);
         }
@@ -136,6 +141,11 @@ public class CircularLoopingEffect extends LoopingEffect {
     }
 
     private Point getPos(Point center) {
-        return center.add(cachedPositions[currentTick - 1]);
+        Point cachedPosition = cachedPositions[currentTick - 1];
+        if (radius == cachedRadius) {
+            return center.add(cachedPosition);
+        }
+        double angle = currentTick * increment;
+        return center.add(calculatePos(angle));
     }
 }

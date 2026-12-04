@@ -65,6 +65,15 @@ public class CommandDisablingManager implements Bootstrappable {
         }
     }
 
+    public void forAllSubcommandPaths(CytosisCommand command, String parentPath, Consumer<String> consumer) {
+        for (Command subcommand : command.getSubcommands()) {
+            if (!(subcommand instanceof CytosisCommand cytosisSubCommand)) continue;
+            String path = parentPath + " " + cytosisSubCommand.getName();
+            consumer.accept(path);
+            forAllSubcommandPaths(cytosisSubCommand, path, consumer);
+        }
+    }
+
     /**
      * Disables a command locally, so it's only disabled on this server.
      *

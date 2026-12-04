@@ -9,6 +9,7 @@ import net.minestom.server.command.builder.arguments.minecraft.ArgumentResourceL
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 
 import net.cytonic.cytosis.Cytosis;
+import net.cytonic.cytosis.commands.utils.CommandUtils;
 import net.cytonic.cytosis.commands.utils.CytosisCommand;
 import net.cytonic.cytosis.commands.utils.SubCommand;
 import net.cytonic.cytosis.data.objects.preferences.Preference;
@@ -21,6 +22,7 @@ class SetPreferenceCommand extends CytosisCommand {
 
     SetPreferenceCommand() {
         super("set");
+        setCondition(CommandUtils.IS_ADMIN);
         PreferenceManager pm = Cytosis.get(PreferenceManager.class);
         ArgumentResourceLocation nodeArg = ArgumentType.ResourceLocation("node");
         nodeArg.setSuggestionCallback((_, _, suggestion) -> {

@@ -134,8 +134,8 @@ public class NetworkCooldownManager implements Bootstrappable {
      * @param notify if the server should notify other servers to update their local caches
      */
     public void resetGlobalCooldown(Key id, boolean notify) {
-        if (!global.containsKey(id)) return;
         global.remove(id);
+        redis.removeFromHash(RedisDatabase.GLOBAL_COOLDOWNS_KEY, id.asString());
         if (notify) {
             new CooldownUpdateNotifyPacket.Packet(id, null, null, Type.GLOBAL).publish();
         }
@@ -159,7 +159,7 @@ public class NetworkCooldownManager implements Bootstrappable {
      */
     public void setGlobal(Key id, @Nullable Instant expire, boolean publish) {
         if (expire == null || expire.isBefore(Instant.now())) {
-            resetGlobalCooldown(id, false);
+            resetGlobalCooldown(id, publish);
             return;
         }
         global.put(id, expire);
@@ -250,7 +250,16 @@ public class NetworkCooldownManager implements Bootstrappable {
      */
     @Nullable
     public Instant getPersonalExpiry(UUID uuid, Key node) {
-        return personal.get(uuid).get(node);
+        Map<Key, Instant> cooldowns = personal.get(uuid);
+        if (cooldowns == null) {
+            return null;
+        }
+        Instant expiry = cooldowns.get(node);
+        if (expiry == null || !expiry.isAfter(Instant.now())) {
+            cooldowns.remove(node);
+            return null;
+        }
+        return expiry;
     }
 
     /**

@@ -52,11 +52,18 @@ public class MuteCommand extends CytosisCommand {
             if (sender instanceof CytosisPlayer actor) {
                 if (!actor.isModerator()) {
                     actor.sendMessage(Msg.red("You don't have permission to use this command!"));
+                    return;
                 }
 
                 final String target = context.get(playerArg);
                 final String rawDur = context.get(durationArg);
-                final Instant dur = DurationParser.parseInstant(rawDur);
+                final Instant dur;
+                try {
+                    dur = DurationParser.parseInstant(rawDur);
+                } catch (IllegalArgumentException | ArithmeticException e) {
+                    actor.whoops("Invalid duration '%s'. Use a value such as 1h, 7d, or -1.", rawDur);
+                    return;
+                }
 
                 mutePlayer(actor, target, dur);
             }
@@ -87,13 +94,18 @@ public class MuteCommand extends CytosisCommand {
                     Logger.error("error", throwable2);
                     return;
                 }
+                if (playerRank == null) {
+                    actor.error("An error occurred whilst finding %s's rank!", target);
+                    return;
+                }
                 if (playerRank.isStaff()) {
                     actor.whoops("%s cannot be muted!", target);
                     return;
                 }
                 Component snoop = actor.formattedName().append(Msg.grey(" muted "))
                     .append(SnoopUtils.toTarget(uuid))
-                    .append(Msg.grey(" for " + DurationParser.unparseFull(duration) + "."));
+                    .append(Msg.grey(" for "
+                        + (duration == null ? "permanently" : DurationParser.unparseFull(duration)) + "."));
 
                 Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_MUTE, Msg.snoop(snoop));
                 Cytosis.get(MetricsManager.class).addToLongCounter(Metrics.PLAYER_MUTES, 1, Attributes.of(
@@ -106,7 +118,7 @@ public class MuteCommand extends CytosisCommand {
                         return;
                     }
                     actor.sendMessage(Msg.greenSplash("MUTED!", "%s was successfully muted for %s.", target,
-                        DurationParser.unparseFull(duration)));
+                        duration == null ? "permanently" : DurationParser.unparseFull(duration)));
                 });
             });
         });

@@ -58,11 +58,13 @@ public class KickCommand extends CytosisCommand {
 
             Component snoop = actor.formattedName().append(Msg.grey("kicked "))
                 .append(SnoopUtils.toTarget(uuid))
-                .append(Msg.grey("for <yellow>" + reason + "</yellow>."));
+                .append(Msg.grey("for <yellow>"))
+                .append(Component.text(reason))
+                .append(Msg.grey("</yellow>."));
             Cytosis.get(SnooperManager.class)
                 .sendSnoop(Snoops.PLAYER_KICK, Msg.snoop(snoop));
             new PlayerKickNotifyPacket.Packet(uuid, KickReason.COMMAND,
-                Msg.red("\nYou have been kicked. \n<aqua>Reason: " + reason)).publish();
+                Msg.red("\nYou have been kicked. \n<aqua>Reason: ").append(Component.text(reason))).publish();
 
         }, CommandUtils.NETWORK_PLAYERS, reasonArg);
     }

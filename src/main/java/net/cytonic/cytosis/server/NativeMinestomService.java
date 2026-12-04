@@ -19,8 +19,8 @@ import org.jetbrains.annotations.UnknownNullability;
 import net.cytonic.cytosis.StaticInitializers;
 
 /**
- * Essentially the same as {@link BasicMinestomService<P>}, but it doesn't initialize minestom, since it is initialized
- * during the native image build
+ * Uses the Minestom facade initialized for the native image, then replaces its build-time process with a runtime
+ * process using the configured authentication mode.
  *
  * @param <P>
  */
@@ -32,7 +32,7 @@ public class NativeMinestomService<P extends Player & NetworkPlayer> implements 
     private final SessionService sessionService;
     private final PlayerService playerService;
     @UnknownNullability
-    private final MinecraftServer server = StaticInitializers.SERVER;
+    private MinecraftServer server;
     @UnknownNullability
     private MinestomPlayerService<P> minestomPlayerService = null;
 
@@ -62,6 +62,8 @@ public class NativeMinestomService<P extends Player & NetworkPlayer> implements 
         if (minestomPlayerService != null) {
             throw new IllegalStateException("server already setup");
         }
+        // init(Auth) replaces Minestom's static process and returns the facade bound to it.
+        server = MinecraftServer.init(auth);
         minestomPlayerService = new MinestomPlayerService<>(minestomServer, eventNode(), sessionService, playerService,
             playerProvider);
     }

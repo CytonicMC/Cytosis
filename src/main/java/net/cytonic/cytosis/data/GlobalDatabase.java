@@ -292,18 +292,23 @@ public class GlobalDatabase implements Bootstrappable {
     public CompletableFuture<Void> mutePlayer(UUID uuid, Instant toExpire) {
         CompletableFuture<Void> future = new CompletableFuture<>();
         worker.submit(() -> {
-            if (!isConnected()) {
-                throw new IllegalStateException("The database must be connected to mute players.");
-            }
-            try (Connection conn = getConnection()) {
+            try {
+                if (!isConnected()) {
+                    throw new IllegalStateException("The database must be connected to mute players.");
+                }
+                try (Connection conn = getConnection()) {
+                    PreparedStatement ps = conn.prepareStatement("""
+                        INSERT INTO cytonic_mutes (uuid, to_expire)
+                        VALUES (?,?)
+                        ON CONFLICT (uuid) DO UPDATE SET to_expire = EXCLUDED.to_expire
+                        """);
+                    ps.setObject(1, uuid);
+                    ps.setString(2, toExpire == null ? null : toExpire.toString());
+                    ps.executeUpdate();
+                }
                 Cytosis.get(CytonicNetwork.class).getMutedPlayers().put(uuid, true);
-                PreparedStatement ps = conn.prepareStatement(
-                    "INSERT INTO cytonic_mutes (uuid, to_expire) VALUES (?,?) ON CONFLICT (uuid) DO NOTHING");
-                ps.setObject(1, uuid);
-                ps.setString(2, toExpire.toString());
-                ps.executeUpdate();
                 future.complete(null);
-            } catch (SQLException e) {
+            } catch (Exception e) {
                 Logger.error("An error occurred whilst muting the player " + uuid + ".", e);
                 future.completeExceptionally(e);
             }
@@ -323,22 +328,36 @@ public class GlobalDatabase implements Bootstrappable {
         }
         CompletableFuture<Boolean> future = new CompletableFuture<>();
         worker.submit(() -> {
-            try (Connection conn = getConnection()) {
+            try {
+                if (!isConnected()) {
+                    throw new IllegalStateException("The database must be connected.");
+                }
+                try (Connection conn = getConnection()) {
                 PreparedStatement ps = conn.prepareStatement("SELECT * FROM cytonic_mutes WHERE uuid = ?");
                 ps.setObject(1, uuid);
                 ResultSet rs = ps.executeQuery();
                 if (rs.next()) {
-                    Instant expiry = Instant.parse(rs.getString("to_expire"));
-                    if (expiry.isBefore(Instant.now())) {
-                        future.complete(false);
-                        unmutePlayer(uuid);
-                    } else {
+                    String rawExpiry = rs.getString("to_expire");
+                    if (rawExpiry == null) {
+                        Cytosis.get(CytonicNetwork.class).getMutedPlayers().put(uuid, true);
                         future.complete(true);
+                    } else {
+                        Instant expiry = Instant.parse(rawExpiry);
+                        if (expiry.isBefore(Instant.now())) {
+                            Cytosis.get(CytonicNetwork.class).getMutedPlayers().remove(uuid);
+                            future.complete(false);
+                            unmutePlayer(uuid);
+                        } else {
+                            Cytosis.get(CytonicNetwork.class).getMutedPlayers().put(uuid, true);
+                            future.complete(true);
+                        }
                     }
                 } else {
+                    Cytosis.get(CytonicNetwork.class).getMutedPlayers().remove(uuid);
                     future.complete(false);
                 }
-            } catch (SQLException e) {
+                }
+            } catch (Exception e) {
                 Logger.error("An error occurred whilst determining if the player " + uuid + " is muted.", e);
                 future.completeExceptionally(e);
             }
@@ -358,13 +377,18 @@ public class GlobalDatabase implements Bootstrappable {
         }
         CompletableFuture<Void> future = new CompletableFuture<>();
         worker.submit(() -> {
-            try (Connection conn = getConnection()) {
+            try {
+                if (!isConnected()) {
+                    throw new IllegalStateException("The database must be connected.");
+                }
+                try (Connection conn = getConnection()) {
+                    PreparedStatement ps = conn.prepareStatement("DELETE FROM cytonic_mutes WHERE uuid = ?");
+                    ps.setObject(1, uuid);
+                    ps.executeUpdate();
+                }
                 Cytosis.get(CytonicNetwork.class).getMutedPlayers().remove(uuid);
-                PreparedStatement ps = conn.prepareStatement("DELETE FROM cytonic_mutes WHERE uuid = ?");
-                ps.setObject(1, uuid);
-                ps.executeUpdate();
                 future.complete(null);
-            } catch (SQLException e) {
+            } catch (Exception e) {
                 Logger.error("An error occurred whilst unmuting the player " + uuid + ".", e);
                 future.completeExceptionally(e);
             }
@@ -396,8 +420,9 @@ public class GlobalDatabase implements Bootstrappable {
                     future.complete(PlayerRank.DEFAULT);
                     setPlayerRank(uuid, PlayerRank.DEFAULT);
                 }
-            } catch (SQLException e) {
+            } catch (Exception e) {
                 Logger.error("An error occurred whilst fetching the rank of '" + uuid + "'");
+                future.completeExceptionally(e);
             }
         });
         return future;
@@ -431,8 +456,9 @@ public class GlobalDatabase implements Bootstrappable {
                     .addToGlobalHash("player_ranks", uuid.toString(), rank.name());
 
                 future.complete(null);
-            } catch (SQLException e) {
+            } catch (Exception e) {
                 Logger.error("An error occurred whilst setting the rank of '" + uuid + "'");
+                future.completeExceptionally(e);
             }
         });
         return future;
@@ -450,23 +476,41 @@ public class GlobalDatabase implements Bootstrappable {
         CompletableFuture<Void> future = new CompletableFuture<>();
 
         worker.submit(() -> {
-            if (!isConnected()) {
-                throw new IllegalStateException("The database must be connected to ban players.");
-            }
-            try (Connection conn = getConnection()) {
-                PreparedStatement ps = conn.prepareStatement(
-                    "INSERT INTO cytonic_bans (uuid, to_expire, reason) VALUES (?,?,?) ON CONFLICT (uuid) DO NOTHING");
-                ps.setObject(1, uuid);
-                ps.setString(2, toExpire.toString());
-                ps.setString(3, reason);
-                ps.executeUpdate();
-
-                RedisDatabase redis = Cytosis.get(RedisDatabase.class);
-                BanData data = new BanData(reason, toExpire, true);
-                redis.addToGlobalHash("banned_players", uuid.toString(), Utils.toJson(data, BanData.CODEC));
-
+            try {
+                if (!isConnected()) {
+                    throw new IllegalStateException("The database must be connected to ban players.");
+                }
+                try (Connection conn = getConnection()) {
+                    conn.setAutoCommit(false);
+                    try {
+                        PreparedStatement ps = conn.prepareStatement("""
+                            INSERT INTO cytonic_bans (uuid, to_expire, reason)
+                            VALUES (?,?,?)
+                            ON CONFLICT (uuid) DO UPDATE SET
+                                to_expire = EXCLUDED.to_expire,
+                                reason = EXCLUDED.reason
+                            """);
+                        ps.setObject(1, uuid);
+                        ps.setString(2, toExpire == null ? null : toExpire.toString());
+                        ps.setString(3, reason);
+                        ps.executeUpdate();
+                        RedisDatabase redis = Cytosis.get(RedisDatabase.class);
+                        BanData data = new BanData(reason, toExpire, true);
+                        redis.addToGlobalHash("banned_players", uuid.toString(), Utils.toJson(data, BanData.CODEC));
+                        conn.commit();
+                    } catch (Exception e) {
+                        conn.rollback();
+                        try {
+                            Cytosis.get(RedisDatabase.class).removeFromGlobalHash("banned_players", uuid.toString());
+                        } catch (Exception redisException) {
+                            e.addSuppressed(redisException);
+                        }
+                        throw e;
+                    }
+                }
+                Cytosis.get(CytonicNetwork.class).getBannedPlayers().put(uuid, new BanData(reason, toExpire, true));
                 future.complete(null);
-            } catch (SQLException e) {
+            } catch (Exception e) {
                 Logger.error("An error occurred whilst banning the player " + uuid + ".", e);
                 future.completeExceptionally(e);
             }
@@ -492,18 +536,24 @@ public class GlobalDatabase implements Bootstrappable {
                 ps.setObject(1, uuid);
                 ResultSet rs = ps.executeQuery();
                 if (rs.next()) {
-                    Instant expiry = Instant.parse(rs.getString("to_expire"));
-                    if (expiry.isBefore(Instant.now())) {
-                        future.complete(new BanData(null, null, false));
-                        unbanPlayer(uuid);
+                    String rawExpiry = rs.getString("to_expire");
+                    if (rawExpiry == null) {
+                        future.complete(new BanData(rs.getString("reason"), null, true));
                     } else {
-                        try {
-                            BanData banData = new BanData(rs.getString("reason"), expiry, true);
-                            future.complete(banData);
-                        } catch (Exception e) {
-                            Logger.error("An error occurred whilst determining if the player " + uuid + " is banned.",
-                                e);
-                            future.complete(new BanData(null, null, true));
+                        Instant expiry = Instant.parse(rawExpiry);
+                        if (expiry.isBefore(Instant.now())) {
+                            future.complete(new BanData(null, null, false));
+                            unbanPlayer(uuid);
+                        } else {
+                            try {
+                                BanData banData = new BanData(rs.getString("reason"), expiry, true);
+                                future.complete(banData);
+                            } catch (Exception e) {
+                                Logger.error("An error occurred whilst determining if the player " + uuid
+                                    + " is banned.",
+                                    e);
+                                future.complete(new BanData(null, null, true));
+                            }
                         }
                     }
                 } else {
@@ -524,21 +574,24 @@ public class GlobalDatabase implements Bootstrappable {
      * @return a future that completes when the player is unbanned
      */
     public CompletableFuture<Void> unbanPlayer(UUID uuid) {
-        if (!isConnected()) {
-            throw new IllegalStateException("The database must be connected.");
-        }
         CompletableFuture<Void> future = new CompletableFuture<>();
         worker.submit(() -> {
-            try (Connection conn = getConnection()) {
-                PreparedStatement ps = conn.prepareStatement("DELETE FROM cytonic_bans WHERE uuid = ?");
-                ps.setObject(1, uuid);
-                ps.executeUpdate();
+            try {
+                if (!isConnected()) {
+                    throw new IllegalStateException("The database must be connected.");
+                }
+                try (Connection conn = getConnection()) {
+                    PreparedStatement ps = conn.prepareStatement("DELETE FROM cytonic_bans WHERE uuid = ?");
+                    ps.setObject(1, uuid);
+                    ps.executeUpdate();
+                }
 
                 RedisDatabase redis = Cytosis.get(RedisDatabase.class);
                 redis.removeFromGlobalHash("banned_players", uuid.toString());
+                Cytosis.get(CytonicNetwork.class).getBannedPlayers().remove(uuid);
 
                 future.complete(null);
-            } catch (SQLException e) {
+            } catch (Exception e) {
                 Logger.error("An error occurred whilst unbanning the player " + uuid + ".", e);
                 future.completeExceptionally(e);
             }
@@ -617,7 +670,8 @@ public class GlobalDatabase implements Bootstrappable {
                     p.rank,
                     b.reason as ban_reason,
                     b.to_expire as ban_expiry,
-                    m.to_expire as mute_expiry
+                    m.to_expire as mute_expiry,
+                    m.uuid as mute_uuid
                 FROM cytonic_players p
                 LEFT JOIN cytonic_bans b ON p.uuid = b.uuid
                 LEFT JOIN cytonic_mutes m ON p.uuid = m.uuid
@@ -631,16 +685,16 @@ public class GlobalDatabase implements Bootstrappable {
                 BanData banData = null;
                 String banReason = rs.getString("ban_reason");
                 if (banReason != null) {
-                    Instant banExpiry = Instant.parse(rs.getString("ban_expiry"));
+                    String rawBanExpiry = rs.getString("ban_expiry");
+                    Instant banExpiry = rawBanExpiry == null ? null : Instant.parse(rawBanExpiry);
                     banData = new BanData(banReason, banExpiry, true);
                 }
 
-                Instant muteExpiry = null;
-                if (rs.getString("mute_expiry") != null) {
-                    muteExpiry = Instant.parse(rs.getString("mute_expiry"));
-                }
+                String rawMuteExpiry = rs.getString("mute_expiry");
+                Instant muteExpiry = rawMuteExpiry == null ? null : Instant.parse(rawMuteExpiry);
+                boolean muted = rs.getObject("mute_uuid") != null;
 
-                list.add(new PlayerEntry(uuid, name, rank, banData, muteExpiry));
+                list.add(new PlayerEntry(uuid, name, rank, banData, muteExpiry, muted));
             }
         } catch (SQLException e) {
             Logger.error("An error occurred whilst loading players!", e);
@@ -736,7 +790,7 @@ public class GlobalDatabase implements Bootstrappable {
     }
 
     public record PlayerEntry(UUID uuid, String username, PlayerRank rank, @Nullable BanData banData,
-                              @Nullable Instant muteExpiry) {
+                              @Nullable Instant muteExpiry, boolean muted) {
 
     }
 }

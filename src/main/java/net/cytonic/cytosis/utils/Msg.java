@@ -281,10 +281,11 @@ public interface Msg {
             return Component.empty();
         }
 
+        String expiry = banData.expiry() == null ? "Permanent" : DurationParser.unparse(banData.expiry(), " ");
         return Component.empty()
             .append(Msg.mm("<red>You are currently banned from the Cytonic Network!").appendNewline().appendNewline())
-            .append(Msg.mm("<gray>Reason:<gray> <white>" + banData.reason() + "</white>").appendNewline()).append(
-                Msg.mm("<gray>Expires:</gray> <white>" + DurationParser.unparse(banData.expiry(), " ") + "</white>")
+            .append(Msg.mm("<gray>Reason:<gray> <white>%s</white>", banData.reason()).appendNewline()).append(
+                Msg.mm("<gray>Expires:</gray> <white>%s</white>", expiry)
                     .appendNewline().appendNewline()).append(
                 Msg.mm("<gray>Appeal at: </gray><aqua><underlined>https://cytonic.net</underlined></aqua>")
                     .appendNewline());

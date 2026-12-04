@@ -59,7 +59,13 @@ public class BanCommand extends CytosisCommand {
                 final String player = context.get(CommandUtils.LIFETIME_PLAYERS);
                 final String reason = context.get(reasonArg).getReason();
                 final String rawDur = context.get(durationArg);
-                final Instant dur = DurationParser.parseInstant(rawDur);
+                final Instant dur;
+                try {
+                    dur = DurationParser.parseInstant(rawDur);
+                } catch (IllegalArgumentException | ArithmeticException e) {
+                    actor.whoops("Invalid duration '%s'. Use a value such as 1h, 7d, or -1.", rawDur);
+                    return;
+                }
 
                 UUID uuid = Players.resolveUuid(player);
                 if (uuid == null) {
@@ -97,6 +103,10 @@ public class BanCommand extends CytosisCommand {
                 handleRankCheckError(sender, player, throwable);
                 return;
             }
+            if (playerRank == null) {
+                handleRankCheckError(sender, player, new IllegalStateException("Rank lookup returned no result"));
+                return;
+            }
 
             if (playerRank.isStaff()) {
                 sender.sendMessage(Msg.mm("%s cannot be banned!", player));
@@ -127,14 +137,14 @@ public class BanCommand extends CytosisCommand {
         BanData banData = new BanData(reason, dur, true);
         new PlayerKickNotifyPacket.Packet(uuid, KickReason.BANNED, Msg.formatBanMessage(banData)).publish();
 
-        String durationText = DurationParser.unparseFull(dur);
+        String durationText = dur == null ? "permanently" : DurationParser.unparseFull(dur);
         actor.sendMessage(Msg.mm("<green>%s was successfully banned for %s.", player, durationText));
 
         sendBanSnoop(actor, uuid, reason, dur);
     }
 
     private void sendBanSnoop(CytosisPlayer actor, UUID uuid, String reason, Instant dur) {
-        String durationText = DurationParser.unparseFull(dur);
+        String durationText = dur == null ? "permanently" : DurationParser.unparseFull(dur);
         Component snoop = actor.formattedName().append(Msg.grey(" banned ")).append(SnoopUtils.toTarget(uuid))
             .append(Msg.grey(" for %s with the reason %s", durationText, reason));
 

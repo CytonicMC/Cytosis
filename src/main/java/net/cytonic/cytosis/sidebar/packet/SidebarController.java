@@ -175,7 +175,7 @@ public class SidebarController<P extends Player & SidebarViewer<P>> {
     }
 
     private void markUnclaimed(int line) {
-        this.claimCache[line / 8] &= (byte) (1 << line % 8);
+        this.claimCache[line / 8] &= (byte) ~(1 << line % 8);
     }
 
     private boolean isLineClaimed(int line) {

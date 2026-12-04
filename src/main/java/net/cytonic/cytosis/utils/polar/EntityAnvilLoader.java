@@ -128,13 +128,18 @@ public class EntityAnvilLoader extends AnvilLoader {
                             Logger.warn("Missing item rotation value - skipping entity");
                             return;
                         }
+                        int rotation = Byte.toUnsignedInt(rotationTag.value());
+                        if (rotation >= Rotation.values().length) {
+                            Logger.warn("Invalid item rotation value: " + rotation + " - skipping entity");
+                            return;
+                        }
 
                         CompoundBinaryTag itemTag = binaryTag.getCompound("Item");
                         if (!itemTag.isEmpty()) {
                             ItemStack i = ItemStack.fromItemNBT(itemTag);
                             meta.setItem(i);
                         }
-                        meta.setRotation(Rotation.values()[rotationTag.value()]);
+                        meta.setRotation(Rotation.values()[rotation]);
                         meta.setDirection(dir);
                         meta.setInvisible(invisible);
                         meta.setHasNoGravity(true);

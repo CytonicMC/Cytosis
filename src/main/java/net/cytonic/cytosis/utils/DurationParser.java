@@ -48,25 +48,39 @@ public final class DurationParser {
      */
     @Nullable
     public static Duration parse(String input) {
+        if (input == null || input.isBlank()) {
+            throw new IllegalArgumentException("Duration must not be empty");
+        }
         if (input.equalsIgnoreCase("-1")) {
             return null;
         }
 
-        Matcher matcher = PATTERN.matcher(input);
+        String normalized = input.trim();
+        Matcher matcher = PATTERN.matcher(normalized);
         Duration duration = Duration.ZERO;
+        int position = 0;
 
         while (matcher.find()) {
+            String separator = normalized.substring(position, matcher.start());
+            if (!separator.isEmpty() && !separator.isBlank()) {
+                throw new IllegalArgumentException("Invalid duration: " + input);
+            }
             long amount = Long.parseLong(matcher.group(1));
             String unit = matcher.group(2);
 
             duration = switch (unit) {
-                case "y" -> duration.plusDays(amount * 365);
+                case "y" -> duration.plusDays(Math.multiplyExact(amount, 365));
                 case "d" -> duration.plusDays(amount);
                 case "h" -> duration.plusHours(amount);
                 case "m" -> duration.plusMinutes(amount);
                 case "s" -> duration.plusSeconds(amount);
                 default -> duration;
             };
+            position = matcher.end();
+        }
+        String remainder = normalized.substring(position);
+        if (!remainder.isEmpty() && !remainder.isBlank()) {
+            throw new IllegalArgumentException("Invalid duration: " + input);
         }
         return duration;
     }

@@ -91,7 +91,8 @@ final class AccessibleRegionFile implements AutoCloseable {
     private void markLocation(int location, boolean free) {
         int sectorCount = location & 0xFF;
         int sectorStart = location >> 8;
-        Check.stateCondition(sectorStart + sectorCount > freeSectors.size(), "Invalid sector count");
+        Check.stateCondition(sectorCount == 0 || sectorStart < 2
+            || (long) sectorStart + sectorCount > freeSectors.size(), "Invalid sector count");
         for (int i = sectorStart; i < sectorStart + sectorCount; i++) {
             freeSectors.set(i, free);
         }
@@ -116,8 +117,13 @@ final class AccessibleRegionFile implements AutoCloseable {
             };
 
             // Read the raw content
+            int sectorCount = location & 0xFF;
+            long maxLength = (long) sectorCount * SECTOR_SIZE - CHUNK_HEADER_LENGTH;
+            if (length < 1 || length - 1L > maxLength) {
+                throw new IOException("Invalid chunk length: " + length);
+            }
             byte[] data = new byte[length - 1];
-            file.read(data);
+            file.readFully(data);
 
             // Parse it as a compound tag
             return TAG_READER.read(new ByteArrayInputStream(data), compression);
@@ -163,7 +169,9 @@ final class AccessibleRegionFile implements AutoCloseable {
             int newLocation = (firstSector << 8) | sectorCount;
 
             // Mark the sectors as used & free the old sectors
-            markLocation(oldLocation, true);
+            if (oldLocation != 0) {
+                markLocation(oldLocation, true);
+            }
             markLocation(newLocation, false);
 
             // Write the chunk data
@@ -182,16 +190,16 @@ final class AccessibleRegionFile implements AutoCloseable {
     }
 
     private int findFreeSectors(int length) {
-        for (int start = 0; start < freeSectors.size() - length; start++) {
+        for (int start = 0; start <= freeSectors.size() - length; start++) {
             boolean found = true;
             for (int i = 0; i < length; i++) {
-                if (!freeSectors.getBoolean(start++)) {
+                if (!freeSectors.getBoolean(start + i)) {
                     found = false;
                     break;
                 }
             }
             if (found) {
-                return start - length;
+                return start;
             }
         }
         return -1;
