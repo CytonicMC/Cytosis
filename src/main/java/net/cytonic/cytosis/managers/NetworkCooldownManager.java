@@ -250,7 +250,8 @@ public class NetworkCooldownManager implements Bootstrappable {
      */
     @Nullable
     public Instant getPersonalExpiry(UUID uuid, Key node) {
-        return personal.get(uuid).get(node);
+        Map<Key, Instant> cooldowns = personal.get(uuid);
+        return cooldowns == null ? null : cooldowns.get(node);
     }
 
     /**
