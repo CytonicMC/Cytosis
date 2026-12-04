@@ -159,7 +159,7 @@ public class NetworkCooldownManager implements Bootstrappable {
      */
     public void setGlobal(Key id, @Nullable Instant expire, boolean publish) {
         if (expire == null || expire.isBefore(Instant.now())) {
-            resetGlobalCooldown(id, false);
+            resetGlobalCooldown(id, publish);
             return;
         }
         global.put(id, expire);
