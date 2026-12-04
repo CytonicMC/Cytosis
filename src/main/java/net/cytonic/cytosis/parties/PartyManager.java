@@ -418,31 +418,36 @@ public class PartyManager implements Bootstrappable {
                 partyId.toString());
             return;
         }
-        PlayerRank senderRank = cn.getCachedPlayerRanks().get(sender);
-        if (senderRank == null || !senderRank.isHigherOrEqualTo(PlayerRank.ADMIN)) {
-            Logger.warn("Non admin player %s attempted to yoink a party", sender.toString());
-            return;
-        }
-
-        Party party = parties.get(partyId);
-        party.getModerators().add(party.getLeader());
-        party.setLeader(sender);
-        party.getModerators().remove(sender);
-        party.getMembers().remove(sender);
-
-        for (UUID p : party.getAllPlayers()) {
-            if (p.equals(sender)) {
-                Cytosis.getPlayer(p).ifPresent(cp ->
-                    cp.sendMessage(
-                        Msg.mm("%s\n<#65c6ea><b>Yoink!</b> <white>You assumed leadership of the party.\n%s", LINE,
-                            LINE)));
-                continue;
+        Cytosis.get(GlobalDatabase.class).getPlayerRank(sender).whenComplete((senderRank, throwable) -> {
+            if (throwable != null) {
+                Logger.error("Failed to validate party yoink from " + sender, throwable);
+                return;
             }
-            Cytosis.getPlayer(p).ifPresent(cp -> cp.sendMessage(Msg.mm(
-                "%s\n<#65c6ea><b>Yoinked!</b> %s <white>assumed leadership of the party.\n%s",
-                LINE, Players.trueMiniName(sender), LINE)));
-        }
+            if (!senderRank.isHigherOrEqualTo(PlayerRank.ADMIN)) {
+                Logger.warn("Non admin player %s attempted to yoink a party", sender.toString());
+                return;
+            }
 
+            Party party = parties.get(partyId);
+            if (party == null) return;
+            party.getModerators().add(party.getLeader());
+            party.setLeader(sender);
+            party.getModerators().remove(sender);
+            party.getMembers().remove(sender);
+
+            for (UUID p : party.getAllPlayers()) {
+                if (p.equals(sender)) {
+                    Cytosis.getPlayer(p).ifPresent(cp ->
+                        cp.sendMessage(
+                            Msg.mm("%s\n<#65c6ea><b>Yoink!</b> <white>You assumed leadership of the party.\n%s", LINE,
+                                LINE)));
+                    continue;
+                }
+                Cytosis.getPlayer(p).ifPresent(cp -> cp.sendMessage(Msg.mm(
+                    "%s\n<#65c6ea><b>Yoinked!</b> %s <white>assumed leadership of the party.\n%s",
+                    LINE, Players.trueMiniName(sender), LINE)));
+            }
+        });
     }
 
     public void trackEmptyPartyDisband(UUID partyId) {
