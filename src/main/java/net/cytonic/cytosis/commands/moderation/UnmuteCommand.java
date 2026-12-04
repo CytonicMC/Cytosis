@@ -12,6 +12,7 @@ import net.cytonic.cytosis.commands.utils.CommandUtils;
 import net.cytonic.cytosis.commands.utils.CytosisCommand;
 import net.cytonic.cytosis.config.Snoops;
 import net.cytonic.cytosis.data.GlobalDatabase;
+import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.managers.SnooperManager;
 import net.cytonic.cytosis.player.CytosisPlayer;
 import net.cytonic.cytosis.utils.Msg;
@@ -52,9 +53,15 @@ public class UnmuteCommand extends CytosisCommand {
             Component snoop = actor.formattedName().append(Msg.mm("<gray> unmuted ")).append(SnoopUtils.toTarget(uuid))
                 .append(Msg.mm("<gray>."));
 
-            Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_UNMUTE, Msg.snoop(snoop));
-            Cytosis.get(GlobalDatabase.class).unmutePlayer(uuid);
-            sender.sendMessage(Msg.greenSplash("UNMUTED", "%s was successfully unmuted!", player));
+            Cytosis.get(GlobalDatabase.class).unmutePlayer(uuid).whenComplete((_, throwable) -> {
+                if (throwable != null) {
+                    Logger.error("Failed to unmute player " + uuid, throwable);
+                    actor.error("An error occurred whilst unmuting %s!", player);
+                    return;
+                }
+                Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_UNMUTE, Msg.snoop(snoop));
+                actor.sendMessage(Msg.greenSplash("UNMUTED", "%s was successfully unmuted!", player));
+            });
         }, playerArg);
     }
 }
