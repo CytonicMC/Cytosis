@@ -424,7 +424,7 @@ public class PartyManager implements Bootstrappable {
                 Logger.error("Failed to validate party yoink from " + sender, throwable);
                 return;
             }
-            if (!senderRank.isHigherOrEqualTo(PlayerRank.ADMIN)) {
+            if (senderRank != PlayerRank.OWNER && senderRank != PlayerRank.ADMIN) {
                 Logger.warn("Non admin player %s attempted to yoink a party", sender.toString());
                 return;
             }
