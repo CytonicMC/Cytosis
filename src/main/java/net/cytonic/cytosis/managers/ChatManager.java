@@ -18,9 +18,11 @@ import net.cytonic.cytosis.Bootstrappable;
 import net.cytonic.cytosis.CytonicNetwork;
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
+import net.cytonic.cytosis.data.GlobalDatabase;
 import net.cytonic.cytosis.data.enums.ChatChannel;
 import net.cytonic.cytosis.data.enums.PlayerRank;
 import net.cytonic.cytosis.data.objects.ChatMessage;
+import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.metrics.Metrics;
 import net.cytonic.cytosis.metrics.MetricsManager;
 import net.cytonic.cytosis.player.CytosisPlayer;
@@ -139,6 +141,22 @@ public class ChatManager implements Bootstrappable {
     }
 
     public void handlePrivateMessage(String message, CytosisPlayer player, @Nullable UUID recipientId) {
+
+        Cytosis.get(GlobalDatabase.class).isMuted(player.getUuid()).whenComplete((muted, throwable) -> {
+            if (throwable != null) {
+                Logger.error("An error occurred whilst checking if the player is muted!", throwable);
+                return;
+            }
+            if (muted) {
+                player.whoops("You're currently muted.");
+                return;
+            }
+
+            sendPrivateMessage(message, player, recipientId);
+        });
+    }
+
+    private void sendPrivateMessage(String message, CytosisPlayer player, @Nullable UUID recipientId) {
 
         if (recipientId == null) {
             recipientId = openPrivateChannels.getIfPresent(player.getUuid());
