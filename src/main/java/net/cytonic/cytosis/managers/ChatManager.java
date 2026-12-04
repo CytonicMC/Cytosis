@@ -157,10 +157,10 @@ public class ChatManager implements Bootstrappable {
         String recipient = Players.trueMiniName(recipientId);
         String sender = Players.trueMiniName(player.getUuid());
 
-        Component component = Msg.darkAqua("From %s » </dark_aqua>%s", sender, message);
+        Component component = Msg.darkAqua("From %s » </dark_aqua>", sender).append(Component.text(message));
         new ChatMessageNotifyPacket.Packet(Set.of(recipientId), ChatChannel.PRIVATE_MESSAGE, component,
             player.getUuid()).publish();
-        player.sendMessage(Msg.darkAqua("To %s » </dark_aqua>%s", recipient, message));
+        player.sendMessage(Msg.darkAqua("To %s » </dark_aqua>", recipient).append(Component.text(message)));
     }
 
     public void openPrivateMessage(CytosisPlayer player, UUID uuid) {
