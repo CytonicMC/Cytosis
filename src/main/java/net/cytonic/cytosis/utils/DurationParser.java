@@ -55,12 +55,14 @@ public final class DurationParser {
             return null;
         }
 
-        Matcher matcher = PATTERN.matcher(input);
+        String normalized = input.trim();
+        Matcher matcher = PATTERN.matcher(normalized);
         Duration duration = Duration.ZERO;
         int position = 0;
 
         while (matcher.find()) {
-            if (matcher.start() != position) {
+            String separator = normalized.substring(position, matcher.start());
+            if (!separator.isEmpty() && !separator.isBlank()) {
                 throw new IllegalArgumentException("Invalid duration: " + input);
             }
             long amount = Long.parseLong(matcher.group(1));
@@ -76,7 +78,8 @@ public final class DurationParser {
             };
             position = matcher.end();
         }
-        if (position != input.length()) {
+        String remainder = normalized.substring(position);
+        if (!remainder.isEmpty() && !remainder.isBlank()) {
             throw new IllegalArgumentException("Invalid duration: " + input);
         }
         return duration;
