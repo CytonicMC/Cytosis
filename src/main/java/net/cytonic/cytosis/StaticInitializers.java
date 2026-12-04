@@ -21,9 +21,8 @@ public class StaticInitializers {
         System.setProperty("minestom.chunk-view-distance", "12");
         System.setProperty("event.multiple-parents", "true");
 
-
-        // Initialize an offline placeholder for the native image. NativeMinestomService replaces
-        // the process with the configured auth at runtime before the server starts.
+        // Initialize Minestom's static facade and managers for native image startup. NativeMinestomService
+        // replaces this placeholder process with one using the configured runtime auth before starting.
         SERVER = MinecraftServer.init(new Auth.Offline());
 
         // forces initialization order
