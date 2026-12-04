@@ -127,6 +127,6 @@ public class PartyNotifyListener {
     @NotifyHandler
     private void handlePartyInviteExpire(PartyInviteExpireNotifyPacket.Packet packet) {
         Cytosis.get(PartyManager.class)
-            .trackInviteExpired(packet.recipient(), packet.party(), packet.sender(), packet.recipient());
+            .trackInviteExpired(packet.request(), packet.party(), packet.sender(), packet.recipient());
     }
 }
