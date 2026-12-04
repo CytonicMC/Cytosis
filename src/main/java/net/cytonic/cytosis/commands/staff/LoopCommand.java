@@ -15,6 +15,9 @@ import net.cytonic.cytosis.player.CytosisPlayer;
  */
 public class LoopCommand extends CytosisCommand {
 
+    private static final int MAX_ITERATIONS = 100;
+    private static final int MAX_PERIOD_TICKS = 72_000;
+
     /**
      * A constructor for the loop command.
      */
@@ -45,6 +48,15 @@ public class LoopCommand extends CytosisCommand {
             int period = context.get(periodArg);
             String[] command = context.get(commandArg);
 
+            if (iterations < 1 || iterations > MAX_ITERATIONS) {
+                player.whoops("Iterations must be between 1 and %s.", MAX_ITERATIONS);
+                return;
+            }
+            if (period < 0 || period > MAX_PERIOD_TICKS) {
+                player.whoops("Period must be between 0 and %s ticks.", MAX_PERIOD_TICKS);
+                return;
+            }
+
             if (command.length == 0) {
                 player.whoops("You need to specify a command to loop!");
                 return;
@@ -60,9 +72,10 @@ public class LoopCommand extends CytosisCommand {
             } else {
                 for (int i = 1; i <= iterations; i++) {
                     int finalI = i;
+                    int delayTicks = Math.multiplyExact(i, period);
                     MinecraftServer.getSchedulerManager()
                         .buildTask(() -> player.dispatchCommand(commandStr.replace("%i%", String.valueOf(finalI))))
-                        .delay(TaskSchedule.tick(i * period)).schedule();
+                        .delay(TaskSchedule.tick(delayTicks)).schedule();
                 }
             }
 
