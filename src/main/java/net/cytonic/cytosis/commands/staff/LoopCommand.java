@@ -47,6 +47,7 @@ public class LoopCommand extends CytosisCommand {
 
             if (command.length == 0) {
                 player.whoops("You need to specify a command to loop!");
+                return;
             }
 
             String commandStr = String.join(" ", command);
