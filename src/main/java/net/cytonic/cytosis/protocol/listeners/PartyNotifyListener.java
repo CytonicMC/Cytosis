@@ -113,8 +113,8 @@ public class PartyNotifyListener {
         PartyManager pm = Cytosis.get(PartyManager.class);
 
         switch (subject) {
-            case "disconnect" -> pm.notifyPlayerDisconnect(packet.player(), packet.player());
-            case "reconnect" -> pm.notifyPlayerReconnect(packet.player(), packet.player());
+            case "disconnect" -> pm.notifyPlayerDisconnect(packet.party(), packet.player());
+            case "reconnect" -> pm.notifyPlayerReconnect(packet.party(), packet.player());
             default -> Logger.warn("Invalid status subject '%s'", subject);
         }
     }
