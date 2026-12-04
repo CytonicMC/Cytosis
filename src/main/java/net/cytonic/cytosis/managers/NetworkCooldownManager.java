@@ -134,8 +134,8 @@ public class NetworkCooldownManager implements Bootstrappable {
      * @param notify if the server should notify other servers to update their local caches
      */
     public void resetGlobalCooldown(Key id, boolean notify) {
-        if (!global.containsKey(id)) return;
         global.remove(id);
+        redis.removeFromHash(RedisDatabase.GLOBAL_COOLDOWNS_KEY, id.asString());
         if (notify) {
             new CooldownUpdateNotifyPacket.Packet(id, null, null, Type.GLOBAL).publish();
         }
