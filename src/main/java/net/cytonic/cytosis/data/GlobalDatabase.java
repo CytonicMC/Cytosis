@@ -405,8 +405,9 @@ public class GlobalDatabase implements Bootstrappable {
                     future.complete(PlayerRank.DEFAULT);
                     setPlayerRank(uuid, PlayerRank.DEFAULT);
                 }
-            } catch (SQLException e) {
+            } catch (Exception e) {
                 Logger.error("An error occurred whilst fetching the rank of '" + uuid + "'");
+                future.completeExceptionally(e);
             }
         });
         return future;
@@ -440,8 +441,9 @@ public class GlobalDatabase implements Bootstrappable {
                     .addToGlobalHash("player_ranks", uuid.toString(), rank.name());
 
                 future.complete(null);
-            } catch (SQLException e) {
+            } catch (Exception e) {
                 Logger.error("An error occurred whilst setting the rank of '" + uuid + "'");
+                future.completeExceptionally(e);
             }
         });
         return future;
