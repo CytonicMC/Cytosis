@@ -57,7 +57,13 @@ public class MuteCommand extends CytosisCommand {
 
                 final String target = context.get(playerArg);
                 final String rawDur = context.get(durationArg);
-                final Instant dur = DurationParser.parseInstant(rawDur);
+                final Instant dur;
+                try {
+                    dur = DurationParser.parseInstant(rawDur);
+                } catch (IllegalArgumentException | ArithmeticException e) {
+                    actor.whoops("Invalid duration '%s'. Use a value such as 1h, 7d, or -1.", rawDur);
+                    return;
+                }
 
                 mutePlayer(actor, target, dur);
             }

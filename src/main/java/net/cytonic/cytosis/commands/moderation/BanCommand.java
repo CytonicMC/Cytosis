@@ -59,7 +59,13 @@ public class BanCommand extends CytosisCommand {
                 final String player = context.get(CommandUtils.LIFETIME_PLAYERS);
                 final String reason = context.get(reasonArg).getReason();
                 final String rawDur = context.get(durationArg);
-                final Instant dur = DurationParser.parseInstant(rawDur);
+                final Instant dur;
+                try {
+                    dur = DurationParser.parseInstant(rawDur);
+                } catch (IllegalArgumentException | ArithmeticException e) {
+                    actor.whoops("Invalid duration '%s'. Use a value such as 1h, 7d, or -1.", rawDur);
+                    return;
+                }
 
                 UUID uuid = Players.resolveUuid(player);
                 if (uuid == null) {
