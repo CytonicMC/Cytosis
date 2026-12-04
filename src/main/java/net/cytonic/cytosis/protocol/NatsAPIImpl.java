@@ -39,16 +39,20 @@ public class NatsAPIImpl implements NatsAPI {
     public void request(String channel, String data, BiConsumer<byte[], Throwable> consumer) {
         log("Requesting on channel %s %s", channel, data);
         Cytosis.get(NatsManager.class).request(channel, data.getBytes(), ((message, throwable) -> {
-            if (throwable != null) {
-                consumer.accept(null, throwable);
-                return;
+            try {
+                if (throwable != null) {
+                    consumer.accept(null, throwable);
+                    return;
+                }
+                if (message == null) {
+                    consumer.accept(null, new IllegalStateException("NATS request completed without a response"));
+                    return;
+                }
+                log("Received Nats request from request %s %s", channel, new String(message.getData()));
+                consumer.accept(message.getData(), null);
+            } catch (RuntimeException e) {
+                Logger.error("Failed to process NATS request response for " + channel, e);
             }
-            if (message == null) {
-                consumer.accept(null, new IllegalStateException("NATS request completed without a response"));
-                return;
-            }
-            log("Received Nats request from request %s %s", channel, new String(message.getData()));
-            consumer.accept(message.getData(), null);
         }));
     }
 }
