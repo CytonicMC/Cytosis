@@ -164,9 +164,11 @@ public class CytonicNetwork implements Bootstrappable {
                 }
             }
 
-            if (p.muteExpiry() != null && p.muteExpiry().isBefore(Instant.now())) {
-                this.gdb.unmutePlayer(p.uuid());
-            } else {
+            if (p.muted()) {
+                if (p.muteExpiry() != null && p.muteExpiry().isBefore(Instant.now())) {
+                    this.gdb.unmutePlayer(p.uuid());
+                    continue;
+                }
                 mutedPlayers.put(p.uuid(), true);
             }
         }

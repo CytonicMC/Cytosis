@@ -93,7 +93,8 @@ public class MuteCommand extends CytosisCommand {
                 }
                 Component snoop = actor.formattedName().append(Msg.grey(" muted "))
                     .append(SnoopUtils.toTarget(uuid))
-                    .append(Msg.grey(" for " + DurationParser.unparseFull(duration) + "."));
+                    .append(Msg.grey(" for "
+                        + (duration == null ? "permanently" : DurationParser.unparseFull(duration)) + "."));
 
                 Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_MUTE, Msg.snoop(snoop));
                 Cytosis.get(MetricsManager.class).addToLongCounter(Metrics.PLAYER_MUTES, 1, Attributes.of(
@@ -106,7 +107,7 @@ public class MuteCommand extends CytosisCommand {
                         return;
                     }
                     actor.sendMessage(Msg.greenSplash("MUTED!", "%s was successfully muted for %s.", target,
-                        DurationParser.unparseFull(duration)));
+                        duration == null ? "permanently" : DurationParser.unparseFull(duration)));
                 });
             });
         });

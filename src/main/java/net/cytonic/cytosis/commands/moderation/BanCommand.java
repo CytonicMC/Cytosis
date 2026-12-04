@@ -127,14 +127,14 @@ public class BanCommand extends CytosisCommand {
         BanData banData = new BanData(reason, dur, true);
         new PlayerKickNotifyPacket.Packet(uuid, KickReason.BANNED, Msg.formatBanMessage(banData)).publish();
 
-        String durationText = DurationParser.unparseFull(dur);
-        actor.sendMessage(Msg.mm("<green>%s was successfully banned for %s.", player, durationText));
+        String durationText = dur == null ? "permanently" : DurationParser.unparseFull(dur);
+                actor.sendMessage(Msg.mm("<green>%s was successfully banned for %s.", player, durationText));
 
         sendBanSnoop(actor, uuid, reason, dur);
     }
 
     private void sendBanSnoop(CytosisPlayer actor, UUID uuid, String reason, Instant dur) {
-        String durationText = DurationParser.unparseFull(dur);
+        String durationText = dur == null ? "permanently" : DurationParser.unparseFull(dur);
         Component snoop = actor.formattedName().append(Msg.grey(" banned ")).append(SnoopUtils.toTarget(uuid))
             .append(Msg.grey(" for %s with the reason %s", durationText, reason));
 
