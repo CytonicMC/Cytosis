@@ -690,6 +690,10 @@ public class PartyManager implements Bootstrappable {
                     Logger.error("Failed to fetch active party list: ", throwable);
                     return;
                 }
+                if (message == null) {
+                    Logger.warn("Failed to fetch active party list: NATS returned no message");
+                    return;
+                }
                 List<Party> partyList = Utils.parseJson(new String(message.getData()), Party.CODEC.list());
                 parties.putAll(partyList.stream().collect(Collectors.toMap(Party::getId, Function.identity())));
                 Logger.info("Loaded active parties");
