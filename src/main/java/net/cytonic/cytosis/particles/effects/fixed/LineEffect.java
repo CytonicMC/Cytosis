@@ -18,6 +18,9 @@ public class LineEffect extends StaticEffect {
     List<Point> positions;
 
     public LineEffect(ParticleSupplier supplier, Point pos1, Point pos2, double density) {
+        if (!Double.isFinite(density) || density <= 0) {
+            throw new IllegalArgumentException("Density must be a positive finite number");
+        }
         this.supplier = supplier;
         this.pos1 = pos1;
         this.pos2 = pos2;
@@ -27,7 +30,10 @@ public class LineEffect extends StaticEffect {
 
     private List<Point> computePositions() {
         double dist = pos1.distance(pos2);
-        int steps = (int) (density * dist);
+        if (dist == 0) {
+            return Utils.list(pos1);
+        }
+        int steps = Math.max(1, (int) Math.ceil(density * dist));
         double increment = dist / steps;
         List<Point> positions = Utils.list(pos1);
         Vec normalized = pos2.sub(pos1).asVec().normalize();
@@ -35,6 +41,7 @@ public class LineEffect extends StaticEffect {
             double t = i * increment;
             positions.add(pos1.add(normalized.mul(t)));
         }
+        positions.add(pos2);
         return positions;
     }
 
