@@ -62,6 +62,7 @@ public class NativeMinestomService<P extends Player & NetworkPlayer> implements 
         if (minestomPlayerService != null) {
             throw new IllegalStateException("server already setup");
         }
+        MinecraftServer.updateProcess(auth);
         minestomPlayerService = new MinestomPlayerService<>(minestomServer, eventNode(), sessionService, playerService,
             playerProvider);
     }
