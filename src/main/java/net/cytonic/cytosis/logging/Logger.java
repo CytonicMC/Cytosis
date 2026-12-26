@@ -103,6 +103,7 @@ public interface Logger {
     }
 
     private static void emit(Severity severity, String msg, @Nullable Attributes attribs) {
+        if (attribs == null) attribs = Attributes.empty();
         if (!(Cytosis.CONTEXT.isMetricsEnabled())) return;
         Cytosis.get(CytosisOpenTelemetry.class)
             .getLogger().get("DefaultLogger").logRecordBuilder().setSeverity(severity)
