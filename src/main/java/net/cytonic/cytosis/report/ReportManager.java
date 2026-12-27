@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
+import lombok.Getter;
 import net.kyori.adventure.inventory.Book;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -25,6 +26,7 @@ import net.cytonic.cytosis.utils.Players;
 public class ReportManager {
 
     private final List<ReportType<?>> types = new ArrayList<>();
+    @Getter
     private final ReportCodec codec = new ReportCodec();
 
     public ReportManager() {
@@ -43,11 +45,6 @@ public class ReportManager {
         return codec.getType(rawKey);
     }
 
-    public ReportCodec getCodec() {
-        return codec;
-    }
-
-    @SuppressWarnings("unchecked")
     public <T extends ReportType<T>> CompletableFuture<Void> saveReport(Report<T> report) {
         return CompletableFuture.supplyAsync(() -> {
             if (!Cytosis.get(Database.class).logReport(report)) {
@@ -99,8 +96,8 @@ public class ReportManager {
             Please note: Abuse of our report system may result in disciplinary action against you.
             """, user, Msg.toMini(report.type().getDisplayName()), Msg.toMini(contextSummary));
 
-        page = page.append(Msg.darkGreen("<b>Submit Report</b>")
-                .clickEvent(Msg.callback(p -> {
+        page = page.appendNewline()
+            .append(Msg.darkGreen("<b>Submit Report</b>").clickEvent(Msg.callback(p -> {
                     saveReport(report).whenComplete((_, throwable) -> {
                         if (throwable != null) {
                             p.error("Failed to save your report. (%s)", throwable.getCause().getMessage());

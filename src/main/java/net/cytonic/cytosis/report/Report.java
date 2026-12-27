@@ -28,11 +28,6 @@ public record Report<T extends ReportType<T>>(UUID uuid, ReportContext<T> contex
         this(uuid, context, type, reporter, player, submittedAt, resolved, null, false);
     }
 
-    @SuppressWarnings("unchecked")
-    static <T extends ReportType<T>> Report<T> from(ReportEntity entity) {
-        return (Report<T>) Cytosis.get(ReportManager.class).getCodec().fromEntity(entity);
-    }
-
     public static <T extends ReportType<T>> Report<T> create(T type, ReportContext<T> ctx, UUID reporter, UUID player) {
         return new Report<>(UUID.randomUUID(), ctx, type, reporter, player, Instant.now(), false);
     }

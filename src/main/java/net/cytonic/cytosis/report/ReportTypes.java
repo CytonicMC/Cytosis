@@ -63,7 +63,7 @@ interface ReportTypes {
                     Where did you see %s's messages in?
                     
                     """, user)
-                .append(Msg.black("<b>»</b> Public Chat").clickEvent(Msg.callback(p -> {
+                .append(Msg.black("<b>»</b> Public Chat").clickEvent(Msg.callback(p ->
                     getSummaryBook(user, p.getUuid(), target, ChatChannel.ALL)
                         .exceptionally(t -> {
                             p.closeBook();
@@ -77,8 +77,7 @@ interface ReportTypes {
                             return null;
                         }).thenAccept(book -> {
                             if (book != null) p.openBook(book);
-                        });
-                }))).appendNewline()
+                        })))).appendNewline()
                 .append(Msg.black("<b>»</b> Party Chat").clickEvent(Msg.callback(p -> {
                     getSummaryBook(user, p.getUuid(), target, ChatChannel.PARTY)
                         .exceptionally(t -> {
@@ -125,18 +124,18 @@ interface ReportTypes {
             return CompletableFuture.supplyAsync(() -> {
                 Instant now = Instant.now();
                 List<Bson> filters = new ArrayList<>(List.of(
-                    eq("sender", target),
-                    eq("channel", channel),
+                    eq("sender", target.toString()),
+                    eq("channel", channel.name().toLowerCase()),
                     gte("sent_at", now.minusSeconds(600).toEpochMilli()),
                     lt("sent_at", now.toEpochMilli())
                 ));
 
                 if (channel == ChatChannel.PRIVATE_MESSAGE) {
-                    filters.add(eq("recipient", sender));
+                    filters.add(eq("recipient", sender.toString()));
                 }
 
                 List<ChatMessage> messages = Cytosis.get(MongoDatabase.class).getDocuments(
-                    "messages",
+                    "player-messages",
                     ChatMessage.CODEC,
                     and(filters)
                 );

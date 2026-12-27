@@ -25,7 +25,6 @@ public abstract class ReportResolution<T extends ReportType<T>> {
      * @param <T> the report type
      * @return an empty resolution codec
      */
-    @SuppressWarnings("unchecked")
     public static <T extends ReportType<T>> @NotNull Codec<ReportResolution<T>> emptyCodec() {
         return Codec.UNIT.transform(
             _ -> new EmptyReportResolution<T>(),
