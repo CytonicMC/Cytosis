@@ -2,21 +2,23 @@ package net.cytonic.cytosis;
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
-import net.cytonic.cytosis.data.GlobalDatabase;
-import net.cytonic.cytosis.data.GlobalDatabase.PlayerEntry;
+import net.cytonic.cytosis.data.Database;
+import net.cytonic.cytosis.data.DatabaseSpec.PlayerEntry;
 import net.cytonic.cytosis.data.RedisDatabase;
 import net.cytonic.cytosis.data.enums.PlayerRank;
-import net.cytonic.cytosis.data.objects.BanData;
 import net.cytonic.cytosis.data.objects.BiMap;
 import net.cytonic.cytosis.data.objects.CytonicServer;
-import net.cytonic.cytosis.logging.Logger;
+import net.cytonic.cytosis.data.objects.PlayerData;
+import net.cytonic.cytosis.data.objects.PunishmentData;
 import net.cytonic.cytosis.managers.RankManager;
 import net.cytonic.protocol.impl.notify.PlayerChangeServerNotifyPacket;
 import net.cytonic.protocol.utils.NotifyHandler;
@@ -27,7 +29,7 @@ import net.cytonic.protocol.utils.NotifyHandler;
  */
 @Getter
 @NoArgsConstructor
-@CytosisComponent(dependsOn = {RankManager.class, RedisDatabase.class, GlobalDatabase.class})
+@CytosisComponent(dependsOn = {RankManager.class, RedisDatabase.class, Database.class})
 public class CytonicNetwork implements Bootstrappable {
 
     private final BiMap<UUID, String> lifetimePlayers = new BiMap<>();
@@ -38,16 +40,16 @@ public class CytonicNetwork implements Bootstrappable {
     private final BiMap<UUID, String> onlineFlattened = new BiMap<>(); // uuid, lowercased name
     private final Map<String, CytonicServer> servers = new ConcurrentHashMap<>(); // online servers
     private final Map<UUID, String> networkPlayersOnServers = new ConcurrentHashMap<>(); // uuid, server id
-    private final Map<UUID, BanData> bannedPlayers = new ConcurrentHashMap<>();
-    private final Map<UUID, Boolean> mutedPlayers = new ConcurrentHashMap<>();
+    private final Map<UUID, PunishmentData> bannedPlayers = new ConcurrentHashMap<>();
+    private final Map<UUID, PunishmentData> mutedPlayers = new ConcurrentHashMap<>();
 
     private CytosisContext cytosisContext;
-    private GlobalDatabase gdb;
+    private Database gdb;
 
     @Override
     public void init() {
         this.cytosisContext = Cytosis.CONTEXT;
-        this.gdb = cytosisContext.getComponent(GlobalDatabase.class);
+        this.gdb = cytosisContext.getComponent(Database.class);
         importData();
         getServers().put(cytosisContext.SERVER_ID, cytosisContext.currentServer());
     }
@@ -66,25 +68,22 @@ public class CytonicNetwork implements Bootstrappable {
         // the player has not played before
         cachedPlayerRanks.putIfAbsent(uuid, PlayerRank.DEFAULT);
 
-        gdb.getPlayerRank(uuid).thenAccept(playerRank -> {
-                cachedPlayerRanks.put(uuid, playerRank);
-                cytosisContext.getComponent(RedisDatabase.class)
-                    .addToGlobalHash("player_ranks", uuid.toString(), playerRank.name());
+        CompletableFuture.supplyAsync(() -> gdb.loadPlayer(uuid))
+            .exceptionally(t -> {
+                if (!(t instanceof NoSuchElementException)) return null;
+                return new PlayerEntry(new PlayerData(uuid, name), null, null);
             })
-            .exceptionally((throwable) -> {
-                Logger.error("An error occurred whilst loading ranks!", throwable);
-                return null;
+            .thenAcceptAsync(e -> {
+                cachedPlayerRanks.put(uuid, e.data().rank());
+                cytosisContext.getComponent(RedisDatabase.class)
+                    .addToGlobalHash("player_ranks", uuid.toString(), e.data().rank().name());
+                if (e.banData() != null && e.banData().active()) {
+                    bannedPlayers.put(uuid, e.banData());
+                }
+                if (e.muteData() != null && e.muteData().active()) {
+                    mutedPlayers.put(uuid, e.muteData());
+                }
             });
-
-        gdb.isBanned(uuid).thenAccept(banData -> bannedPlayers.put(uuid, banData)).exceptionally(throwable -> {
-            Logger.error("An error occurred whilst loading bans!", throwable);
-            return null;
-        });
-
-        gdb.isMuted(uuid).thenAccept(aBoolean -> mutedPlayers.put(uuid, aBoolean)).exceptionally(throwable -> {
-            Logger.error("An error occurred whilst loading mutes!", throwable);
-            return null;
-        });
     }
 
     /**
@@ -110,12 +109,7 @@ public class CytonicNetwork implements Bootstrappable {
         networkPlayersOnServers.remove(uuid, playerServer);
     }
 
-    /**
-     * Determines if the specified UUID has played before
-     *
-     * @param uuid the uuid to try
-     * @return if the player has played on the network before.
-     */
+
     public boolean hasPlayedBefore(UUID uuid) {
         return lifetimePlayers.containsKey(uuid);
     }
@@ -126,9 +120,7 @@ public class CytonicNetwork implements Bootstrappable {
         networkPlayersOnServers.put(packet.player(), packet.newServer());
     }
 
-    /**
-     * Imports data from Redis and Cydian
-     */
+
     public void importData() {
         RedisDatabase redis = cytosisContext.getComponent(RedisDatabase.class);
         onlinePlayers.clear();
@@ -150,24 +142,26 @@ public class CytonicNetwork implements Bootstrappable {
 
     private void importPlayers() {
         for (PlayerEntry p : gdb.loadPlayers()) {
-            lifetimePlayers.put(p.uuid(), p.username());
-            lifetimeFlattened.put(p.uuid(), p.username().toLowerCase());
-            cachedPlayerRanks.put(p.uuid(), p.rank());
+            lifetimePlayers.put(p.data().uuid(), p.data().username());
+            lifetimeFlattened.put(p.data().uuid(), p.data().username().toLowerCase());
+            cachedPlayerRanks.put(p.data().uuid(), p.data().rank());
 
             if (p.banData() != null) {
                 if (p.banData().expiry() != null && p.banData().expiry().isBefore(Instant.now())) {
-                    this.gdb.unbanPlayer(p.uuid());
+                    this.gdb.unban(p.data().uuid(), null, "Natural expiry");
                     RedisDatabase redis = cytosisContext.getComponent(RedisDatabase.class);
-                    redis.removeFromGlobalHash("banned_players", p.uuid().toString());
+                    redis.removeFromGlobalHash("banned_players", p.data().uuid().toString());
                 } else {
-                    bannedPlayers.put(p.uuid(), p.banData());
+                    bannedPlayers.put(p.data().uuid(), p.banData());
                 }
             }
 
-            if (p.muteExpiry() != null && p.muteExpiry().isBefore(Instant.now())) {
-                this.gdb.unmutePlayer(p.uuid());
-            } else {
-                mutedPlayers.put(p.uuid(), true);
+            if (p.muteData() != null) {
+                if (p.muteData().expiry().isBefore(Instant.now())) {
+                    this.gdb.unban(p.data().uuid(), null, "Natural expiry");
+                } else {
+                    mutedPlayers.put(p.data().uuid(), p.muteData());
+                }
             }
         }
     }

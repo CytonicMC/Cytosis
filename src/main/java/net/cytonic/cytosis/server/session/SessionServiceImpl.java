@@ -6,44 +6,39 @@ import java.util.UUID;
 
 import dev.minestomunited.entrypoint.session.PlayerSession;
 import dev.minestomunited.entrypoint.session.SessionService;
-import io.ebean.DB;
 import net.minestom.server.entity.PlayerSkin;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.Nullable;
 
 import net.cytonic.cytosis.Cytosis;
+import net.cytonic.cytosis.data.RedisDatabase;
 
 public class SessionServiceImpl implements SessionService {
+
+    public static final String HASH = "player-session";
 
     @Blocking
     @Override
     public PlayerSession createSession(UUID uuid, String username, @Nullable PlayerSkin playerSkin, String ip,
         @Nullable String proxy, String version) {
-        SessionEntity sessionEntity = new SessionEntity();
-        sessionEntity.uuid(uuid);
-        sessionEntity.username(username);
-        if (playerSkin != null) {
-            sessionEntity.skinSignature(playerSkin.signature());
-            sessionEntity.skinTextures(playerSkin.textures());
-        }
-        sessionEntity.createdAt(Instant.now());
-        sessionEntity.clientIp(ip);
-        sessionEntity.proxy(proxy);
-        sessionEntity.serverId(Cytosis.CONTEXT.SERVER_ID);
-        sessionEntity.version(version);
-        sessionEntity.save();
-        return sessionEntity;
+        net.cytonic.cytosis.data.objects.PlayerSession ps = new net.cytonic.cytosis.data.objects.PlayerSession(
+            uuid, username, playerSkin, Instant.now(), ip, proxy, Cytosis.CONTEXT.SERVER_ID, version
+        );
+        Cytosis.get(RedisDatabase.class).addToHash(HASH, uuid.toString(), ps.toJson());
+
+        return ps;
     }
 
     @Blocking
     @Override
     public void deleteSession(UUID uuid) {
-        DB.delete(SessionEntity.class, uuid);
+        Cytosis.get(RedisDatabase.class).removeFromHash(HASH, uuid.toString());
     }
 
     @Blocking
     @Override
-    public Collection<SessionEntity> sync() {
-        return DB.find(SessionEntity.class).findList();
+    public Collection<net.cytonic.cytosis.data.objects.PlayerSession> sync() {
+        return Cytosis.get(RedisDatabase.class).getHash(HASH).values().stream()
+            .map(net.cytonic.cytosis.data.objects.PlayerSession::fromJson).toList();
     }
 }

@@ -247,6 +247,14 @@ public class RedisDatabase implements Bootstrappable {
         return client.hget(hash, key);
     }
 
+    public boolean globalHashContains(String hash, String key) {
+        return client.hexists(hash, key);
+    }
+
+    public boolean hashContains(String hash, String key) {
+        return client.hexists(prefix + hash, key);
+    }
+
     public Set<String> getSet(String key, Environment environment) {
         return client.smembers(environment.getPrefix() + key);
     }

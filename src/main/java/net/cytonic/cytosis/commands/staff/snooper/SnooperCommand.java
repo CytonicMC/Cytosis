@@ -2,7 +2,7 @@ package net.cytonic.cytosis.commands.staff.snooper;
 
 import net.minestom.server.command.CommandManager;
 import net.minestom.server.command.builder.arguments.ArgumentType;
-import net.minestom.server.command.builder.arguments.ArgumentWord;
+import net.minestom.server.command.builder.arguments.minecraft.ArgumentResourceLocation;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 
 import net.cytonic.cytosis.Cytosis;
@@ -13,12 +13,12 @@ import net.cytonic.cytosis.player.CytosisPlayer;
 
 public class SnooperCommand extends CytosisCommand {
 
-    public static final ArgumentWord CHANNELS = ArgumentType.Word("channels");
+    public static final ArgumentResourceLocation CHANNELS = ArgumentType.ResourceLocation("channels");
 
     static {
         CHANNELS.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
             if (!(commandSender instanceof CytosisPlayer player)) return;
-            CommandUtils.filterEntries(commandContext.get(CHANNELS),
+            CommandUtils.filterEntries(commandContext.get(CHANNELS).asString(),
                 Cytosis.get(SnooperManager.class).getAllChannels(player)
                     .stream().map(SuggestionEntry::new)
                     .toList()).forEach(suggestion::addEntry);

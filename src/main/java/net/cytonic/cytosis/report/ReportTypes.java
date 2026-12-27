@@ -1,26 +1,32 @@
 package net.cytonic.cytosis.report;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-import io.ebean.DB;
-import io.ebean.ExpressionList;
 import net.kyori.adventure.inventory.Book;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
 import net.minestom.server.codec.Codec;
 import net.minestom.server.codec.StructCodec;
+import org.bson.conversions.Bson;
 import org.jetbrains.annotations.NotNull;
 
 import net.cytonic.cytosis.Cytosis;
+import net.cytonic.cytosis.data.MongoDatabase;
 import net.cytonic.cytosis.data.enums.ChatChannel;
 import net.cytonic.cytosis.data.objects.ChatMessage;
 import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.utils.Msg;
 import net.cytonic.cytosis.utils.Utils;
+
+import static com.mongodb.client.model.Filters.and;
+import static com.mongodb.client.model.Filters.eq;
+import static com.mongodb.client.model.Filters.gte;
+import static com.mongodb.client.model.Filters.lt;
 
 interface ReportTypes {
 
@@ -117,16 +123,24 @@ interface ReportTypes {
         private @NotNull CompletableFuture<Book> getSummaryBook(String user, UUID sender, UUID target,
             ChatChannel channel) {
             return CompletableFuture.supplyAsync(() -> {
-                ExpressionList<ChatMessage> finder = DB.find(ChatMessage.class).where()
-                    .eq("sender", target).and()
-                    .eq("channel", channel).and()
-                    .between("sent_at", Instant.now().minusSeconds(600), Instant.now());
+                Instant now = Instant.now();
+                List<Bson> filters = new ArrayList<>(List.of(
+                    eq("sender", target),
+                    eq("channel", channel),
+                    gte("sent_at", now.minusSeconds(600).toEpochMilli()),
+                    lt("sent_at", now.toEpochMilli())
+                ));
 
                 if (channel == ChatChannel.PRIVATE_MESSAGE) {
-                    finder = finder.and().eq("recipient", sender);
+                    filters.add(eq("recipient", sender));
                 }
 
-                List<ChatMessage> messages = finder.findList();
+                List<ChatMessage> messages = Cytosis.get(MongoDatabase.class).getDocuments(
+                    "messages",
+                    ChatMessage.CODEC,
+                    and(filters)
+                );
+
                 if (messages.isEmpty()) throw new NoContextException();
 
                 ReportContext<ChatReport> ctx = new ChatReportContext(messages, channel);
@@ -137,7 +151,7 @@ interface ReportTypes {
                 for (ChatMessage message : messages) {
                     if (counter > 10) break;
                     counter++;
-                    miniContext += "\n  > " + message.getContent();
+                    miniContext += "\n  > " + message.content();
                 }
                 if (messages.size() > 10) {
                     miniContext += "\n<dark_gray><i>+ " + (messages.size() - 10) + " more...";

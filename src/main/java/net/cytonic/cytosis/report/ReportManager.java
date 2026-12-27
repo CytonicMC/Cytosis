@@ -1,67 +1,58 @@
 package net.cytonic.cytosis.report;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.Function;
 
-import io.ebean.DB;
 import net.kyori.adventure.inventory.Book;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.minestom.server.codec.Codec;
 import org.jetbrains.annotations.Nullable;
 
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
 import net.cytonic.cytosis.config.Snoops;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.managers.SnooperManager;
 import net.cytonic.cytosis.metrics.Metrics;
 import net.cytonic.cytosis.metrics.MetricsManager;
 import net.cytonic.cytosis.player.CytosisPlayer;
 import net.cytonic.cytosis.utils.Msg;
 import net.cytonic.cytosis.utils.Players;
-import net.cytonic.cytosis.utils.Utils;
 
 @CytosisComponent
 public class ReportManager {
 
-    private final List<ReportType<?>> types = ReportTypes.builtIn();
+    private final List<ReportType<?>> types = new ArrayList<>();
+    private final ReportCodec codec = new ReportCodec();
+
+    public ReportManager() {
+        for (ReportType<?> type : ReportTypes.builtIn()) {
+            registerType(type);
+        }
+    }
 
     public void registerType(ReportType<?> type) {
+        codec.register(type);
         types.add(type);
     }
 
     @Nullable
     public ReportType<?> getReportType(String rawKey) {
-        for (ReportType<?> type : types) {
-            if (type.getKey().asString().equals(rawKey)) return type;
-        }
-        return null;
+        return codec.getType(rawKey);
     }
 
-    @SuppressWarnings("unchecked")
-    public <T extends ReportType<T>> CompletableFuture<List<Report<T>>> getUnresolved(T type) {
-        return CompletableFuture.supplyAsync(() -> (List<Report<T>>) DB.find(ReportEntity.class)
-            .where()
-            .eq("type", type.getKey().asString())
-            .eq("resolved", false)
-            .findList().stream().map((Function<? super ReportEntity, ? extends Report<T>>) Report::from)
-            .toList());
+    public ReportCodec getCodec() {
+        return codec;
     }
 
     @SuppressWarnings("unchecked")
     public <T extends ReportType<T>> CompletableFuture<Void> saveReport(Report<T> report) {
         return CompletableFuture.supplyAsync(() -> {
-            ReportEntity entity = new ReportEntity();
-            entity.setId(report.uuid());
-            entity.setReporter(report.reporter());
-            entity.setPlayer(report.player());
-            entity.setContext(
-                Utils.toJson(report.context(), (Codec<ReportContext<T>>) report.type().getContextCodec()));
-            entity.setType(report.type().getKey().asString());
-            entity.setResolved(report.resolved());
-            entity.save();
+            if (!Cytosis.get(Database.class).logReport(report)) {
+                throw new IllegalStateException("Failed to save report " + report.uuid());
+            }
 
             Cytosis.get(MetricsManager.class).addToLongCounter(Metrics.REPORTS_SUBMITTED, 1);
 

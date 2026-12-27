@@ -32,6 +32,19 @@ public interface ReportType<T extends ReportType<T>> extends ReportTypes {
     Codec<? extends ReportContext<T>> getContextCodec(); // used to parse their context
 
     /**
+     * The Codec to be used to serialize and deserialize the resolution data for this report type.
+     *
+     * <p>By default, an empty resolution codec is used, meaning the report type does not carry any type-specific
+     * resolution data. Implementations that need to store resolution details should override this method and return a
+     * codec for their own {@link ReportResolution} implementation.</p>
+     *
+     * @return The codec to be used for resolution data. Note: It is only used for JSON.
+     */
+    default @NotNull Codec<? extends ReportResolution<T>> getResolutionCodec() {
+        return ReportResolution.emptyCodec();
+    }
+
+    /**
      * The name of this report type used in menus and messages.
      *
      * @return The component to use.
