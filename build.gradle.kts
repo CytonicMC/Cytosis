@@ -52,15 +52,10 @@ dependencies {
     api(libs.invui)
     api(libs.anvilInput)
     api(libs.fastutil)
-    api(libs.hikaricp)
     api(libs.reflections)
     api(libs.logback)
     api(libs.bundles.otel)
-    api(libs.postgresql)
     api(libs.joml)
-    api(libs.ebean)
-    api(libs.ebean.ddl)
-    api(libs.ebean.migrations)
     api(libs.jandex)
     api(libs.minio) {
         exclude(group = "org.bouncycastle", module = "bcprov-lts8on")
@@ -68,7 +63,6 @@ dependencies {
     implementation(libs.bouncycastle)
     api(libs.minimessage)
     api(libs.minestomevents)
-    annotationProcessor(libs.ebean.query)
     //shuts Gradle up about how lombok goes above and beyond (jakarta bind XML)
     compileOnly(libs.lombokwarningfix)
 }
