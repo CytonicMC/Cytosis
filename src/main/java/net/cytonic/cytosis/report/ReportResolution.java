@@ -27,7 +27,7 @@ public abstract class ReportResolution<T extends ReportType<T>> {
      */
     @SuppressWarnings("unchecked")
     public static <T extends ReportType<T>> @NotNull Codec<ReportResolution<T>> emptyCodec() {
-        return (Codec<?>) Codec.UNIT.transform(
+        return Codec.UNIT.transform(
             _ -> new EmptyReportResolution<T>(),
             _ -> Unit.INSTANCE
         );
