@@ -76,7 +76,8 @@ public class BanCommand extends CytosisCommand {
         PunishmentData data = new PunishmentData(ModerationIds.newBanId(), reason, actor.getUuid(), dur);
         CompletableFuture.supplyAsync(() -> {
             if (db.getRank(uuid).isStaff()) {
-                sender.sendMessage(Msg.mm("%s is a staff member and cannot be banned!", Players.trueMiniName(uuid)));
+                sender.sendMessage(
+                    Msg.mm("%s<gray> is a staff member and cannot be <red>banned</red>!", Players.trueMiniName(uuid)));
                 return false;
             }
             return db.ban(uuid, data);

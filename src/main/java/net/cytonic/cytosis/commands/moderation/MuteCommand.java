@@ -81,7 +81,8 @@ public class MuteCommand extends CytosisCommand {
         PunishmentData data = new PunishmentData(ModerationIds.newMuteId(), reason, actor.getUuid(), duration);
         CompletableFuture.supplyAsync(() -> {
             if (db.getRank(uuid).isStaff()) {
-                actor.sendMessage(Msg.mm("%s is a staff member and cannot be muted!", Players.trueMiniName(uuid)));
+                actor.sendMessage(
+                    Msg.mm("%s<gray> is a staff member and cannot be <red>muted</red>!", Players.trueMiniName(uuid)));
                 return false;
             }
             return db.mute(uuid, data);
