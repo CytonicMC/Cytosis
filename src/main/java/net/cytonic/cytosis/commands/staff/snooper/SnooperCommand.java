@@ -16,9 +16,9 @@ public class SnooperCommand extends CytosisCommand {
     public static final ArgumentResourceLocation CHANNELS = ArgumentType.ResourceLocation("channels");
 
     static {
-        CHANNELS.setSuggestionCallback((commandSender, commandContext, suggestion) -> {
+        CHANNELS.setSuggestionCallback((commandSender, ctx, suggestion) -> {
             if (!(commandSender instanceof CytosisPlayer player)) return;
-            CommandUtils.filterEntries(commandContext.get(CHANNELS).asString(),
+            CommandUtils.filterEntries(ctx.get(CHANNELS) == null ? "" : ctx.get(CHANNELS).asMinimalString(),
                 Cytosis.get(SnooperManager.class).getAllChannels(player)
                     .stream().map(SuggestionEntry::new)
                     .toList()).forEach(suggestion::addEntry);
