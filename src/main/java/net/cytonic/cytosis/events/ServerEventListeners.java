@@ -1,6 +1,7 @@
 package net.cytonic.cytosis.events;
 
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import com.google.errorprone.annotations.Keep;
 import io.opentelemetry.api.common.AttributeKey;
@@ -35,11 +36,11 @@ import net.minestom.server.network.packet.client.play.ClientInteractEntityPacket
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.commands.server.TpsCommand;
 import net.cytonic.cytosis.commands.utils.CommandHandler;
-import net.cytonic.cytosis.data.EnvironmentDatabase;
-import net.cytonic.cytosis.data.GlobalDatabase;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.enums.ChatChannel;
 import net.cytonic.cytosis.data.enums.NpcInteractType;
 import net.cytonic.cytosis.data.objects.ExpiringMap;
+import net.cytonic.cytosis.data.objects.PunishmentData;
 import net.cytonic.cytosis.entity.hologram.PlayerHolograms;
 import net.cytonic.cytosis.entity.npc.NPC;
 import net.cytonic.cytosis.events.api.Async;
@@ -156,6 +157,13 @@ public final class ServerEventListeners {
             return;
         }
 
+        Database db = Cytosis.get(Database.class);
+        db.trackPlayer(player);
+        db.logJoin(player.getUuid(), player.getPlayerConnection().getRemoteAddress());
+        if (db.isBanned(player.getUuid())) {
+            player.kick(KickReason.BANNED, Msg.formatBanMessage(db.loadPlayer(player.getUuid()).banData()));
+        }
+
         // load things as easily as possible
         Cytosis.get(FriendManager.class).loadFriends(player.getUuid());
         Cytosis.get(PreferenceManager.class).loadPlayerPreferences(player.getUuid());
@@ -229,12 +237,8 @@ public final class ServerEventListeners {
         Logger.info(
             player.getUsername() + " (" + player.getUuid() + ") joined with the ip: " + player.getPlayerConnection()
                 .getRemoteAddress());
-        EnvironmentDatabase db = Cytosis.get(EnvironmentDatabase.class);
-        GlobalDatabase gdb = Cytosis.get(GlobalDatabase.class);
 
-        db.logPlayerJoin(player.getUuid(), player.getPlayerConnection().getRemoteAddress());
         player.setGameMode(GameMode.ADVENTURE);
-        gdb.addPlayer(player);
         PlayerListManager<CytosisPlayer> playerListManager = Cytosis.getGeneric(PlayerListManager.class);
         playerListManager.setupPlayer(player);
         Cytosis.get(RankManager.class).addPlayer(player);
@@ -281,29 +285,25 @@ public final class ServerEventListeners {
     private void onChat(PlayerChatEvent event) {
         final CytosisPlayer player = (CytosisPlayer) event.getPlayer();
         event.setCancelled(true);
-        GlobalDatabase gdb = Cytosis.get(GlobalDatabase.class);
-        EnvironmentDatabase db = Cytosis.get(EnvironmentDatabase.class);
-        gdb.isMuted(player.getUuid()).whenComplete((isMuted, throwable) -> {
-            if (throwable != null) {
-                Logger.error("An error occurred whilst checking if the player is muted!", throwable);
-                return;
-            }
-            if (isMuted) {
-                player.whoops("You're currently muted.");
-                return;
-            }
+        CompletableFuture.supplyAsync(() -> Cytosis.get(Database.class).isMuted(player.getUuid()))
+            .thenAcceptAsync((isMuted) -> {
+                if (isMuted) {
+                    PunishmentData data = Cytosis.get(Database.class).loadPlayer(player.getUuid()).muteData();
+                    player.sendMessage(Msg.formatMuteMessage(data));
+                    return;
+                }
 
-            ChatManager chatManager = Cytosis.get(ChatManager.class);
-            String originalMessage = event.getRawMessage();
-            ChatChannel channel = chatManager.getChannel(player.getUuid());
-            if (player.canSendToChannel(channel)) {
-                chatManager.sendMessage(originalMessage, channel, player);
-            } else {
-                player.whoops("It looks like you can't chat in the %s channel. \uD83E\uDD14",
-                    channel.name().toLowerCase());
-                chatManager.setChannel(player.getUuid(), ChatChannel.ALL);
-            }
-        });
+                ChatManager chatManager = Cytosis.get(ChatManager.class);
+                String originalMessage = event.getRawMessage();
+                ChatChannel channel = chatManager.getChannel(player.getUuid());
+                if (player.canSendToChannel(channel)) {
+                    chatManager.sendMessage(originalMessage, channel, player);
+                } else {
+                    player.whoops("It looks like you can't chat in the %s channel. \uD83E\uDD14",
+                        channel.name().toLowerCase());
+                    chatManager.setChannel(player.getUuid(), ChatChannel.ALL);
+                }
+            });
     }
 
     @Listener

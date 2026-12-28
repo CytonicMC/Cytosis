@@ -9,6 +9,7 @@ import java.util.stream.Collectors;
 import com.google.gson.JsonParser;
 import net.kyori.adventure.key.Key;
 import net.minestom.server.codec.Codec;
+import net.minestom.server.codec.StructCodec;
 import net.minestom.server.codec.Transcoder;
 import org.jetbrains.annotations.Nullable;
 
@@ -23,8 +24,10 @@ public class PreferenceData {
 
     public static PreferenceManager pm = Cytosis.get(PreferenceManager.class);
 
-    public static final Codec<PreferenceData> CODEC = StoredPreference.CODEC.list()
-        .transform(PreferenceData::new, PreferenceData::toStorage);
+    public static final Codec<PreferenceData> CODEC = StructCodec.struct(
+        "data", StoredPreference.CODEC.list(), PreferenceData::toStorage,
+        PreferenceData::new
+    );
 
     private final Map<Key, Preference<?>> preferences;
 

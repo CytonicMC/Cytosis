@@ -2,6 +2,7 @@ package net.cytonic.cytosis.commands.moderation;
 
 import java.time.Instant;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
@@ -16,15 +17,15 @@ import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.commands.utils.CommandUtils;
 import net.cytonic.cytosis.commands.utils.CytosisCommand;
 import net.cytonic.cytosis.config.Snoops;
-import net.cytonic.cytosis.data.GlobalDatabase;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.enums.BanReason;
-import net.cytonic.cytosis.data.objects.BanData;
-import net.cytonic.cytosis.logging.Logger;
+import net.cytonic.cytosis.data.objects.PunishmentData;
 import net.cytonic.cytosis.managers.SnooperManager;
 import net.cytonic.cytosis.metrics.Metrics;
 import net.cytonic.cytosis.metrics.MetricsManager;
 import net.cytonic.cytosis.player.CytosisPlayer;
 import net.cytonic.cytosis.utils.DurationParser;
+import net.cytonic.cytosis.utils.ModerationIds;
 import net.cytonic.cytosis.utils.Msg;
 import net.cytonic.cytosis.utils.Players;
 import net.cytonic.cytosis.utils.SnoopUtils;
@@ -36,11 +37,7 @@ import net.cytonic.protocol.impl.notify.PlayerKickNotifyPacket;
  */
 public class BanCommand extends CytosisCommand {
 
-    private final GlobalDatabase gdb = Cytosis.get(GlobalDatabase.class);
 
-    /**
-     * Creates the command and sets the consumers
-     */
     public BanCommand() {
         super("ban");
         setCondition(CommandUtils.IS_MODERATOR);
@@ -67,70 +64,40 @@ public class BanCommand extends CytosisCommand {
                     return;
                 }
 
-                banPlayer(sender, actor, uuid, player, reason, dur);
+                banPlayer(sender, actor, uuid, reason, dur);
 
             }
         }, CommandUtils.LIFETIME_PLAYERS, durationArg, reasonArg);
     }
 
-    private void banPlayer(CommandSender sender, CytosisPlayer actor, UUID uuid, String player, String reason,
+    private void banPlayer(CommandSender sender, CytosisPlayer actor, UUID uuid, String reason,
         Instant dur) {
-        gdb.isBanned(uuid)
-            .thenAccept(banData -> handleBanCheck(sender, actor, uuid, player, reason, dur, banData))
-            .exceptionally(throwable -> handleBanCheckError(sender, player, throwable));
-    }
-
-    private void handleBanCheck(CommandSender sender, CytosisPlayer actor, UUID uuid, String player, String reason,
-        Instant dur, BanData banData) {
-        if (banData.isBanned()) {
-            sender.sendMessage(Msg.red("%s is already banned!", player));
-            return;
-        }
-
-        checkPlayerRankAndBan(sender, actor, uuid, player, reason, dur);
-    }
-
-    private void checkPlayerRankAndBan(CommandSender sender, CytosisPlayer actor, UUID uuid, String player,
-        String reason, Instant dur) {
-        gdb.getPlayerRank(uuid).whenComplete((playerRank, throwable) -> {
-            if (throwable != null) {
-                handleRankCheckError(sender, player, throwable);
-                return;
+        Database db = Cytosis.get(Database.class);
+        PunishmentData data = new PunishmentData(ModerationIds.newBanId(), reason, actor.getUuid(), dur);
+        CompletableFuture.supplyAsync(() -> {
+            if (db.getRank(uuid).isStaff()) {
+                sender.sendMessage(
+                    Msg.mm("%s<gray> is a staff member and cannot be <red>banned</red>!", Players.trueMiniName(uuid)));
+                return false;
             }
+            return db.ban(uuid, data);
+        }).thenAcceptAsync(aBoolean -> {
+            if (aBoolean) {
+                new PlayerKickNotifyPacket.Packet(uuid, KickReason.BANNED, Msg.formatBanMessage(data)).publish();
+                sendBanSnoop(actor, uuid, reason, dur);
+                Cytosis.get(MetricsManager.class).addToLongCounter(Metrics.PLAYER_BANS, 1, Attributes.of(
+                    AttributeKey.stringKey("uuid"), uuid.toString(),
+                    AttributeKey.stringKey("actor"), actor.getUuid().toString()
+                ));
 
-            if (playerRank.isStaff()) {
-                sender.sendMessage(Msg.mm("%s cannot be banned!", player));
-                return;
+                //todo: notify lobby?
+                String durationText = DurationParser.unparseFull(dur);
+                actor.sendMessage(Msg.mm("<gray>%s was successfully banned for <red>%s</red>. \n<aqua>Reason: %s",
+                    Players.trueMiniName(uuid), durationText, reason));
+            } else {
+                actor.error("Failed to ban %s.", Players.trueMiniName(uuid));
             }
-
-            executeBan(actor, uuid, player, reason, dur);
         });
-    }
-
-    private void executeBan(CytosisPlayer actor, UUID uuid, String player, String reason, Instant dur) {
-        gdb.banPlayer(uuid, reason, dur).whenComplete((ignored, throwable) -> {
-            if (throwable != null) {
-                handleBanExecutionError(actor, player, throwable);
-                return;
-            }
-
-            Cytosis.get(MetricsManager.class).addToLongCounter(Metrics.PLAYER_BANS, 1, Attributes.of(
-                AttributeKey.stringKey("uuid"), uuid.toString(),
-                AttributeKey.stringKey("actor"), actor.getUuid().toString()
-            ));
-
-            handleSuccessfulBan(actor, uuid, player, reason, dur);
-        });
-    }
-
-    private void handleSuccessfulBan(CytosisPlayer actor, UUID uuid, String player, String reason, Instant dur) {
-        BanData banData = new BanData(reason, dur, true);
-        new PlayerKickNotifyPacket.Packet(uuid, KickReason.BANNED, Msg.formatBanMessage(banData)).publish();
-
-        String durationText = DurationParser.unparseFull(dur);
-        actor.sendMessage(Msg.mm("<green>%s was successfully banned for %s.", player, durationText));
-
-        sendBanSnoop(actor, uuid, reason, dur);
     }
 
     private void sendBanSnoop(CytosisPlayer actor, UUID uuid, String reason, Instant dur) {
@@ -139,21 +106,5 @@ public class BanCommand extends CytosisCommand {
             .append(Msg.grey(" for %s with the reason %s", durationText, reason));
 
         Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_BAN, Msg.snoop(snoop));
-    }
-
-    private Void handleBanCheckError(CommandSender sender, String player, Throwable throwable) {
-        sender.sendMessage(Msg.red("An error occurred whilst finding if %s is banned!", player));
-        Logger.error("Error checking ban status", throwable);
-        return null;
-    }
-
-    private void handleRankCheckError(CommandSender sender, String player, Throwable throwable) {
-        sender.sendMessage(Msg.red("An error occurred whilst finding %s's rank!", player));
-        Logger.error("Error checking player rank", throwable);
-    }
-
-    private void handleBanExecutionError(CommandSender actor, String player, Throwable throwable) {
-        actor.sendMessage(Msg.red("An error occurred whilst banning %s!", player));
-        Logger.error("Error executing ban", throwable);
     }
 }

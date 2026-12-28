@@ -2,9 +2,9 @@ package net.cytonic.cytosis.commands.staff;
 
 import java.util.Locale;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import net.kyori.adventure.text.Component;
-import net.minestom.server.command.CommandSender;
 import net.minestom.server.command.builder.arguments.ArgumentEnum;
 import net.minestom.server.command.builder.arguments.ArgumentType;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
@@ -14,7 +14,7 @@ import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.commands.utils.CommandUtils;
 import net.cytonic.cytosis.commands.utils.CytosisCommand;
 import net.cytonic.cytosis.config.Snoops;
-import net.cytonic.cytosis.data.GlobalDatabase;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.enums.PlayerRank;
 import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.managers.SnooperManager;
@@ -60,41 +60,33 @@ public class RankCommand extends CytosisCommand {
                 return;
             }
 
-            Cytosis.get(GlobalDatabase.class).getPlayerRank(target).thenAccept(rank -> {
-                if (!PlayerRank.canChangeRank(player.getRank(), rank, newRank)) {
-                    sender.sendMessage(Msg.whoops("You cannot do this!"));
-                    return;
+            Database db = Cytosis.get(Database.class);
+
+            Component snoop = player.formattedName().append(
+                Msg.grey(" updated %s's rank to %s.", Players.trueMiniName(target), Msg.toMini(newRank.getPrefix())));
+
+            CompletableFuture.supplyAsync(() -> {
+                Logger.debug("before");
+                PlayerRank oldrank = db.getRank(target);
+                Logger.debug("After");
+                if (!PlayerRank.canChangeRank(player.getRank(), oldrank, newRank)) {
+                    sender.sendMessage(Msg.whoops("You cannot change %s's rank!", Players.trueMiniName(target)));
+                    return false;
                 }
-                setRank(target, rank, newRank, sender);
-            }).exceptionally(throwable -> {
-                sender.sendMessage("An error occurred whilst fetching the old rank!");
-                return null;
+                Logger.debug("Set rank");
+                return db.setRank(target, newRank);
+            }).thenAccept(aBoolean -> {
+                if (aBoolean) {
+                    new PlayerRankUpdateNotifyPacket.Packet(target, newRank.name()).publish();
+                    String usr = Cytosis.get(CytonicNetwork.class).getLifetimePlayers().getByKey(target);
+
+                    Cytosis.get(SnooperManager.class).sendSnoop(Snoops.CHANGE_RANK, Msg.snoop(snoop));
+                    player.success("%'s rank was successfully updated.", usr);
+                } else {
+                    player.error("Failed to update %s's rank.", Players.trueMiniName(target));
+                }
             });
+
         }, CommandUtils.LIFETIME_PLAYERS, rankArg);
-    }
-
-    private void setRank(UUID uuid, PlayerRank oldRank, PlayerRank rank, CommandSender sender) {
-        Component actor;
-        if (!(sender instanceof CytosisPlayer player)) return;
-        actor = player.trueFormattedName();
-
-        String usr = Cytosis.get(CytonicNetwork.class).getLifetimePlayers().getByKey(uuid);
-        Component usrComp = oldRank.getPrefix().append(Component.text(usr, oldRank.getTeamColor().textColor()));
-
-        Component snoop = actor.append(Msg.mm("<gray> changed ")).append(usrComp).append(Msg.mm("<gray>'s rank to "))
-            .append(rank.getPrefix().replaceText(builder -> builder.match(" ").replacement("")))
-            .append(Msg.mm("<gray>."));
-
-        Cytosis.get(SnooperManager.class).sendSnoop(Snoops.CHANGE_RANK, Msg.snoop(snoop));
-        Cytosis.get(GlobalDatabase.class).setPlayerRank(uuid, rank).thenAccept(_ -> {
-            new PlayerRankUpdateNotifyPacket.Packet(uuid, rank.name()).publish();
-            sender.sendMessage(Msg.mm("<green>Successfully updated " + usr + "'s rank!"));
-        }).exceptionally(throwable -> {
-            sender.sendMessage(Msg.mm(
-                "<red>An error occurred whilst setting " + uuid + "'s rank! Check the console for more details."));
-            Logger.error("An error occurred whilst setting " + uuid + "'s rank! Check the console for more details.",
-                throwable);
-            return null;
-        });
     }
 }

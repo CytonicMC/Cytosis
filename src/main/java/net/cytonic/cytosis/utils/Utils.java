@@ -43,6 +43,8 @@ public final class Utils {
     public static final Codec<@Nullable List<UUID>> UUID_LIST_SAFE = ProtocolCodecUtils.nullSafeOptional(
         Codec.UUID_STRING.list());
     public static final Codec<Instant> INSTANT = Codec.STRING.transform(Instant::parse, Instant::toString);
+    public static final Codec<Instant> INSTANT_MILLIS = Codec.LONG.transform(Instant::ofEpochMilli,
+        Instant::toEpochMilli);
 
     /**
      * Creates a MUTABLE list from a vararg, for immutable lists, use {@link List#of(Object...)}

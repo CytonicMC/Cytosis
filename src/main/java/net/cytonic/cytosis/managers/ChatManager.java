@@ -18,6 +18,7 @@ import net.cytonic.cytosis.Bootstrappable;
 import net.cytonic.cytosis.CytonicNetwork;
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.enums.ChatChannel;
 import net.cytonic.cytosis.data.enums.PlayerRank;
 import net.cytonic.cytosis.data.objects.ChatMessage;
@@ -176,15 +177,9 @@ public class ChatManager implements Bootstrappable {
     }
 
     public void logMessage(@Nullable UUID recipient, UUID sender, String message, ChatChannel channel) {
-        Thread.ofVirtual().start(() -> {
-            ChatMessage msg = new ChatMessage();
-            msg.setChannel(channel);
-            msg.setSender(sender);
-            msg.setContent(message);
-            msg.setSentAt(Instant.now());
-            msg.setRecipient(recipient);
-            msg.save();
-        });
+        Thread.ofVirtual().start(() -> Cytosis.get(Database.class).logChatMessage(new ChatMessage(
+            Instant.now(), channel, message, sender, recipient
+        )));
     }
 
     public String translateEmojis(String message, PlayerRank rank) {

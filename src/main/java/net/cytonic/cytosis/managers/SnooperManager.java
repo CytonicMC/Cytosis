@@ -7,7 +7,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
-import lombok.Getter;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import org.jetbrains.annotations.NotNull;
@@ -17,7 +16,7 @@ import net.cytonic.cytosis.Bootstrappable;
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
 import net.cytonic.cytosis.config.Snoops;
-import net.cytonic.cytosis.data.EnvironmentDatabase;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.RedisDatabase;
 import net.cytonic.cytosis.data.containers.SnoopsContainer;
 import net.cytonic.cytosis.logging.Logger;
@@ -25,20 +24,18 @@ import net.cytonic.cytosis.messaging.NatsManager;
 import net.cytonic.cytosis.metrics.Metrics;
 import net.cytonic.cytosis.metrics.MetricsManager;
 import net.cytonic.cytosis.player.CytosisPlayer;
-import net.cytonic.cytosis.snooper.SnoopPersistenceManager;
+import net.cytonic.cytosis.snooper.Snoop;
 import net.cytonic.cytosis.snooper.SnooperChannel;
 import net.cytonic.cytosis.snooper.SnooperReceiveEvent;
 import net.cytonic.cytosis.utils.Msg;
 import net.cytonic.cytosis.utils.Preferences;
 import net.cytonic.protocol.impl.notify.SnooperNotifyPacket;
 
-@CytosisComponent(dependsOn = {EnvironmentDatabase.class, NatsManager.class})
+@CytosisComponent(dependsOn = NatsManager.class)
 public class SnooperManager implements Bootstrappable {
 
     private final Map<SnooperReceiveEvent, Predicate<SnooperReceiveEvent>> events = new ConcurrentHashMap<>();
     private final SnooperRegistry registry = new SnooperRegistry();
-    @Getter
-    private SnoopPersistenceManager persistenceManager;
     private Set<String> stored = new HashSet<>();
 
     private NatsManager natsManager;
@@ -49,7 +46,6 @@ public class SnooperManager implements Bootstrappable {
     @Override
     public void init() {
         this.natsManager = Cytosis.get(NatsManager.class);
-        this.persistenceManager = new SnoopPersistenceManager();
 
         Logger.info("Loading snooper channels from redis");
         loadChannelsFromRedis();
@@ -143,12 +139,7 @@ public class SnooperManager implements Bootstrappable {
      * @param message The message to send.
      */
     public void sendSnoop(SnooperChannel channel, Component message) {
-        persistenceManager.persistSnoop(channel, message).whenComplete((_, throwable) -> {
-            if (throwable != null) {
-                Logger.warn("error persisting snoop!");
-                throwable.printStackTrace(System.err);
-            }
-        });
+        Cytosis.get(Database.class).logSnoop(new Snoop(channel.channel(), channel.recipients(), Msg.toMini(message)));
         new SnooperNotifyPacket.Packet(message).publish(channel.channel());
         Cytosis.get(MetricsManager.class).addToLongCounter(Metrics.SNOOPS_SENT, 1);
     }

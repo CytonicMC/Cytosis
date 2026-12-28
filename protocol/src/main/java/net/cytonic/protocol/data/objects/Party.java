@@ -1,17 +1,16 @@
 package net.cytonic.protocol.data.objects;
 
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
-import lombok.AllArgsConstructor;
 import lombok.Data;
 import net.minestom.server.codec.Codec;
 import net.minestom.server.codec.StructCodec;
 
 @Data
-@AllArgsConstructor
 public class Party {
 
     public static final Codec<Party> CODEC = StructCodec.struct(
@@ -33,6 +32,18 @@ public class Party {
     private Set<UUID> moderators;
     private Set<UUID> members;
     private Map<UUID, PartyInvite> activeInvites;
+
+    public Party(UUID id, UUID leader, boolean muted, boolean open, boolean openInvites, Set<UUID> moderators,
+        Set<UUID> members, Map<UUID, PartyInvite> activeInvites) {
+        this.id = id;
+        this.leader = leader;
+        this.muted = muted;
+        this.open = open;
+        this.openInvites = openInvites;
+        this.moderators = new HashSet<>(moderators);
+        this.members = new HashSet<>(members);
+        this.activeInvites = new HashMap<>(activeInvites);
+    }
 
     public Set<UUID> getAllPlayers() {
         Set<UUID> list = new HashSet<>(members);
