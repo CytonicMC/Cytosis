@@ -39,7 +39,7 @@ class TransferCommand extends CytosisCommand {
                         case "INTERNAL_ERROR" -> player.error("An error occurred whilst processing your request.");
                         case "NOT_IN_PARTY", "ERR_INVALID_PARTY" -> player.whoops("You are not in a party!");
                         case "ERR_TARGET_NOT_IN_PARTY" -> player.whoops("%s is not in the party.",
-                            Players.miniName(playerID));
+                            Players.miniNameAsTyped(context.get(PartyCommand.PARTY_PLAYER)));
                         case "ERR_NOT_LEADER" -> player.whoops("You must be the party leader to promote someone.");
                         default -> player.error("An unknown error occurred while processing your request <red>(%s)",
                             p.message());

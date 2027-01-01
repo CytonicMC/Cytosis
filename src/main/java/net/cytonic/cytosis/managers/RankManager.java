@@ -103,7 +103,12 @@ public class RankManager implements Bootstrappable {
 
         rankMap.put(player.getUuid(), rank);
         player.setRankUnsafe(rank);
-        setupCosmetics(player, rank);
+        if (player.isNicked()) {
+            // the cosmetics would reveal their real rank
+            Cytosis.get(CommandHandler.class).recalculateCommands(player);
+        } else {
+            setupCosmetics(player, rank);
+        }
         Cytosis.get(CytonicNetwork.class).updateCachedPlayerRank(player.getUuid(), rank);
         player.refreshCommands();
         Thread.startVirtualThread(() -> {
@@ -118,7 +123,11 @@ public class RankManager implements Bootstrappable {
     }
 
     public void setupCosmetics(CytosisPlayer player, PlayerRank rank) {
-        teamMap.get(rank).addMember(player.getUsername());
+        String username = player.getUsername();
+        teamMap.forEach((other, team) -> {
+            if (other != rank && team.getMembers().contains(username)) team.removeMember(username);
+        });
+        teamMap.get(rank).addMember(username);
         player.set(DataComponents.CUSTOM_NAME, rank.getPrefix().append(player.getName()));
         Cytosis.get(CommandHandler.class).recalculateCommands(player);
         if (player.isVanished()) {

@@ -38,7 +38,7 @@ class KickCommand extends CytosisCommand {
                         case "INTERNAL_ERROR" -> player.error("An error occurred whilst processing your request.");
                         case "NOT_IN_PARTY" -> player.whoops("You are not in a party!");
                         case "ERR_TARGET_NOT_IN_PARTY", "INVALID_PARTY" -> player.whoops("%s is not in the party.",
-                            Players.miniName(playerID));
+                            Players.miniNameAsTyped(context.get(PartyCommand.PARTY_PLAYER)));
                         case "ERR_CANNOT_KICK_SELF" ->
                             player.whoops("You cannot kick yourself. Use '/party leave' instead.");
                         case "ERR_CANNOT_KICK_LEADER" -> player.whoops("You cannot kick the leader of the party.");

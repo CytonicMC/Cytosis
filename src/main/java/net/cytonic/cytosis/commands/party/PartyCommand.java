@@ -26,7 +26,7 @@ public class PartyCommand extends CytosisCommand {
             Party party = pm.getPlayerParty(player.getUuid());
             if (party == null) return;
             for (UUID p : party.getAllPlayers()) {
-                if (p.equals(player.getUuid())) return;
+                if (p.equals(player.getUuid())) continue;
                 suggestion.addEntry(new SuggestionEntry(cn.getLifetimePlayers().getByKey(p)));
             }
         });

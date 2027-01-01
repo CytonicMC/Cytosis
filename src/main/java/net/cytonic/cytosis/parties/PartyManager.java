@@ -67,6 +67,7 @@ public class PartyManager implements Bootstrappable {
         Party party = parties.get(partyID);
 
         party.getMembers().remove(player);
+        party.getModerators().remove(player);
         for (UUID member : party.getAllPlayers()) {
             Cytosis.getPlayer(member).ifPresent(
                 p -> p.sendMessage(
@@ -85,6 +86,7 @@ public class PartyManager implements Bootstrappable {
         Party party = parties.get(partyID);
 
         party.getMembers().remove(player);
+        party.getModerators().remove(player);
         for (UUID member : party.getAllPlayers()) {
             Cytosis.getPlayer(member).ifPresent(
                 p -> p.sendMessage(
@@ -196,6 +198,7 @@ public class PartyManager implements Bootstrappable {
         Party party = parties.get(partyId);
         party.setLeader(recipient);
         party.getModerators().remove(recipient);
+        party.getMembers().remove(recipient);
         party.getModerators().add(sender);
         for (UUID p : party.getAllPlayers()) {
             if (p.equals(sender)) {
@@ -319,6 +322,7 @@ public class PartyManager implements Bootstrappable {
         Party party = parties.get(partyId);
         party.setLeader(recipient);
         party.getModerators().remove(recipient);
+        party.getMembers().remove(recipient);
         party.getModerators().add(sender);
 
         for (UUID p : party.getAllPlayers()) {
@@ -333,7 +337,7 @@ public class PartyManager implements Bootstrappable {
             if (p.equals(recipient)) {
                 Cytosis.getPlayer(p).ifPresent(cp ->
                     cp.sendMessage(Msg.mm(
-                        "%s\n%s <white>The party was transferred to you because %s<white> disconnected.\n%s", LINE,
+                        "%s\n<white>The party was transferred to you because %s<white> disconnected.\n%s", LINE,
                         Players.trueMiniName(sender), LINE)));
                 continue;
             }
@@ -422,10 +426,7 @@ public class PartyManager implements Bootstrappable {
         CompletableFuture<PlayerRank> rankLookup = CompletableFuture.supplyAsync(
             () -> Cytosis.get(Database.class).getRank(sender));
         rankLookup.whenComplete((senderRank, throwable) -> {
-            if (throwable != null) {
-                Logger.error("Failed to validate party yoink from " + sender, throwable);
-                return;
-            }
+            if (throwable != null) return; // logged below
             if (senderRank != PlayerRank.OWNER && senderRank != PlayerRank.ADMIN) {
                 Logger.warn("Non admin player %s attempted to yoink a party", sender.toString());
                 return;
@@ -450,6 +451,9 @@ public class PartyManager implements Bootstrappable {
                     "%s\n<#65c6ea><b>Yoinked!</b> %s <white>assumed leadership of the party.\n%s",
                     LINE, Players.trueMiniName(sender), LINE)));
             }
+        }).exceptionally(throwable -> {
+            Logger.error("Failed to process a party yoink by " + sender, throwable);
+            return null;
         });
     }
 

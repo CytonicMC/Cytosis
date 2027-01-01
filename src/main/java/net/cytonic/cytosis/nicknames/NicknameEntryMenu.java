@@ -34,7 +34,6 @@ public class NicknameEntryMenu extends View {
 
     @Override
     public void onFirstRender(@NotNull RenderContext context) {
-        context.getPlayer().getInventory().clear();
 
         context.slot(2).onClick(slotClickContext -> {
             String input = anvilInput.get(slotClickContext);
