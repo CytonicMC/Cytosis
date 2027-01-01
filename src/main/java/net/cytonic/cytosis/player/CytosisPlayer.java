@@ -517,7 +517,10 @@ public class CytosisPlayer extends CombatPlayerImpl implements NetworkPlayer, Pr
 
     public void setCurrentSidebar(@Nullable Sidebar<CytosisPlayer> sidebar, boolean showComponents) {
         this.currentSidebar = sidebar;
-        if (sidebar == null) return;
+        if (sidebar == null) {
+            sidebarController.deleteSidebar();
+            return;
+        }
 
         sidebarController.createSidebar(sidebar.getTitle(this));
         if (!showComponents) return;
