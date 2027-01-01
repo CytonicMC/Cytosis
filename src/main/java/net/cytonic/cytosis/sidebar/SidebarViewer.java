@@ -15,7 +15,7 @@ public interface SidebarViewer<V extends SidebarViewer<V>> {
      * This doesn't check if the viewer <b>can</b> view the component, just if the viewer is currently viewing it.
      * @param component The component.
      */
-    boolean isViewingComponent(@NotNull SidebarComponent<V> component);
+    boolean isViewingComponent(SidebarComponent<V> component);
 
     /**
      * Checks if the user has enough space to view the component.
@@ -23,7 +23,7 @@ public interface SidebarViewer<V extends SidebarViewer<V>> {
      * {@link #displayComponent(SidebarComponent)} and {@link #forceDisplayComponent(SidebarComponent)}.
      * @param component The given component.
      */
-    boolean canFitComponent(@NotNull SidebarComponent<V> component);
+    boolean canFitComponent(SidebarComponent<V> component);
 
     /**
      * Display the component to the viewer if the viewer can view it.
@@ -40,7 +40,7 @@ public interface SidebarViewer<V extends SidebarViewer<V>> {
      * @param component The component to display.
      * @return the fail state of the display. If the component couldn't be displayed, return false, otherwise true.
      */
-    default boolean displayComponent(@NotNull SidebarComponent<V> component) {
+    default boolean displayComponent(SidebarComponent<V> component) {
         if (!component.canDisplay(this)) {
             return false;
         }

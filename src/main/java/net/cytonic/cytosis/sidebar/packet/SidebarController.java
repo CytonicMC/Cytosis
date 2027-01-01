@@ -1,7 +1,8 @@
 package net.cytonic.cytosis.sidebar.packet;
 
-import net.cytonic.cytosis.player.CytosisPlayer;
-import net.cytonic.cytosis.sidebar.SidebarViewer;
+import java.util.Collection;
+import java.util.HashMap;
+
 import net.kyori.adventure.text.Component;
 import net.minestom.server.entity.Player;
 import net.minestom.server.network.packet.server.play.DisplayScoreboardPacket;
@@ -10,11 +11,11 @@ import net.minestom.server.network.packet.server.play.ScoreboardObjectivePacket;
 import net.minestom.server.network.packet.server.play.UpdateScorePacket;
 import net.minestom.server.scoreboard.Sidebar;
 import org.jetbrains.annotations.NotNull;
+import org.jspecify.annotations.NonNull;
 
-import java.util.Collection;
-import java.util.HashMap;
+import net.cytonic.cytosis.sidebar.SidebarViewer;
 
-public class SidebarController<P extends Player & SidebarViewer<P>> {
+public class SidebarController<P extends Player & SidebarViewer<@NonNull P>> {
 
     public static final String SIDEBAR_ID = "cytosis__sidebar";
     public static final String SIDEBAR_ABSOLUTE_ID_PREFIX = "L_";
