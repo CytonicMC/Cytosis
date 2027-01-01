@@ -39,12 +39,12 @@ class JoinCommand extends CytosisCommand {
                     switch (p.message()) {
                         case "INTERNAL_ERROR" -> player.error("An error occurred whilst processing your request.");
                         case "TARGET_NOT_IN_PARTY", "INVALID_PARTY" -> player.whoops("%s is not in a party.",
-                            Players.miniName(playerID));
+                            Players.miniNameAsTyped(context.get(CommandUtils.NETWORK_PLAYERS)));
                         case "SENDER_NOT_FOUND" ->
                             player.whoops("Somehow you went missing! Please explain how you managed that ;)");
                         case "ERR_ALREADY_IN_PARTY" -> player.whoops("You're already in a party.");
                         case "ERR_NO_INVITE" -> player.whoops("You do not have an invite to join %s<gray>'s party.",
-                            Players.miniName(playerID));
+                            Players.miniNameAsTyped(context.get(CommandUtils.NETWORK_PLAYERS)));
                         default -> player.whoops("An unknown error occurred while processing your request <red>(%s)",
                             p.message());
                     }

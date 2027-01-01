@@ -9,6 +9,7 @@ import lombok.Getter;
 import net.kyori.adventure.inventory.Book;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.event.HoverEvent;
 import org.jetbrains.annotations.Nullable;
 
 import net.cytonic.cytosis.Cytosis;
@@ -88,14 +89,10 @@ public class ReportManager {
     }
 
     public Book getSubmitMenu(String user, Report<?> report, Component contextSummary) {
-        Component page = Msg.mm("""
-            You are reporting %s for %s.
-            
-            <hover:show_text:'%s'><i>[CONTEXT]</i></hover>
-            
-            Please note: Abuse of our report system may result in disciplinary action against you.
-            """, user, Msg.toMini(report.type().getDisplayName()), Msg.toMini(contextSummary));
-
+        Component page = Msg.mm("You are reporting %s for %s.\n\n", user, Msg.toMini(report.type().getDisplayName()))
+            .append(Msg.mm("<i>[CONTEXT]</i>").hoverEvent(HoverEvent.showText(contextSummary)))
+            .append(Msg.mm("\n\nPlease note: Abuse of our report system may result in disciplinary action "
+                + "against you.\n"));
         page = page.appendNewline()
             .append(Msg.darkGreen("<b>Submit Report</b>").clickEvent(Msg.callback(p -> {
                     saveReport(report).whenComplete((_, throwable) -> {

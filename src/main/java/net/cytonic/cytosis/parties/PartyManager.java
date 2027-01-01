@@ -15,6 +15,7 @@ import net.cytonic.cytosis.Bootstrappable;
 import net.cytonic.cytosis.CytonicNetwork;
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.enums.PlayerRank;
 import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.messaging.NatsManager;
@@ -66,6 +67,7 @@ public class PartyManager implements Bootstrappable {
         Party party = parties.get(partyID);
 
         party.getMembers().remove(player);
+        party.getModerators().remove(player);
         for (UUID member : party.getAllPlayers()) {
             Cytosis.getPlayer(member).ifPresent(
                 p -> p.sendMessage(
@@ -84,6 +86,7 @@ public class PartyManager implements Bootstrappable {
         Party party = parties.get(partyID);
 
         party.getMembers().remove(player);
+        party.getModerators().remove(player);
         for (UUID member : party.getAllPlayers()) {
             Cytosis.getPlayer(member).ifPresent(
                 p -> p.sendMessage(
@@ -195,6 +198,7 @@ public class PartyManager implements Bootstrappable {
         Party party = parties.get(partyId);
         party.setLeader(recipient);
         party.getModerators().remove(recipient);
+        party.getMembers().remove(recipient);
         party.getModerators().add(sender);
         for (UUID p : party.getAllPlayers()) {
             if (p.equals(sender)) {
@@ -318,6 +322,7 @@ public class PartyManager implements Bootstrappable {
         Party party = parties.get(partyId);
         party.setLeader(recipient);
         party.getModerators().remove(recipient);
+        party.getMembers().remove(recipient);
         party.getModerators().add(sender);
 
         for (UUID p : party.getAllPlayers()) {
@@ -332,7 +337,7 @@ public class PartyManager implements Bootstrappable {
             if (p.equals(recipient)) {
                 Cytosis.getPlayer(p).ifPresent(cp ->
                     cp.sendMessage(Msg.mm(
-                        "%s\n%s <white>The party was transferred to you because %s<white> disconnected.\n%s", LINE,
+                        "%s\n<white>The party was transferred to you because %s<white> disconnected.\n%s", LINE,
                         Players.trueMiniName(sender), LINE)));
                 continue;
             }
@@ -374,7 +379,7 @@ public class PartyManager implements Bootstrappable {
             return;
         }
         Party party = parties.get(partyId);
-        party.setMuted(state);
+        party.setOpen(state);
         String verb = state ? "opened the party. Anyone can now join with /party join." : "closed the party.";
 
         for (UUID p : party.getAllPlayers()) {
@@ -396,7 +401,7 @@ public class PartyManager implements Bootstrappable {
             return;
         }
         Party party = parties.get(partyId);
-        party.setMuted(state);
+        party.setOpenInvites(state);
         String verb =
             state ? "opened the party's invites. Anyone can now send invites." : "closed the party's invites.";
 
@@ -418,29 +423,38 @@ public class PartyManager implements Bootstrappable {
                 partyId.toString());
             return;
         }
-        if (!cn.getCachedPlayerRanks().get(sender).isHigherOrEqualTo(PlayerRank.ADMIN)) {
-            Logger.warn("Non admin player %s attempted to yoink a party", sender.toString());
-        }
-
-        Party party = parties.get(partyId);
-        party.getModerators().add(party.getLeader());
-        party.setLeader(sender);
-        party.getModerators().remove(sender);
-        party.getMembers().remove(sender);
-
-        for (UUID p : party.getAllPlayers()) {
-            if (p.equals(sender)) {
-                Cytosis.getPlayer(p).ifPresent(cp ->
-                    cp.sendMessage(
-                        Msg.mm("%s\n<#65c6ea><b>Yoink!</b> <white>You assumed leadership of the party.\n%s", LINE,
-                            LINE)));
-                continue;
+        CompletableFuture<PlayerRank> rankLookup = CompletableFuture.supplyAsync(
+            () -> Cytosis.get(Database.class).getRank(sender));
+        rankLookup.whenComplete((senderRank, throwable) -> {
+            if (throwable != null) return; // logged below
+            if (senderRank != PlayerRank.OWNER && senderRank != PlayerRank.ADMIN) {
+                Logger.warn("Non admin player %s attempted to yoink a party", sender.toString());
+                return;
             }
-            Cytosis.getPlayer(p).ifPresent(cp -> cp.sendMessage(Msg.mm(
-                "%s\n<#65c6ea><b>Yoinked!</b> %s <white>assumed leadership of the party.\n%s",
-                LINE, Players.trueMiniName(sender), LINE)));
-        }
 
+            Party party = parties.get(partyId);
+            if (party == null) return;
+            party.getModerators().add(party.getLeader());
+            party.setLeader(sender);
+            party.getModerators().remove(sender);
+            party.getMembers().remove(sender);
+
+            for (UUID p : party.getAllPlayers()) {
+                if (p.equals(sender)) {
+                    Cytosis.getPlayer(p).ifPresent(cp ->
+                        cp.sendMessage(
+                            Msg.mm("%s\n<#65c6ea><b>Yoink!</b> <white>You assumed leadership of the party.\n%s", LINE,
+                                LINE)));
+                    continue;
+                }
+                Cytosis.getPlayer(p).ifPresent(cp -> cp.sendMessage(Msg.mm(
+                    "%s\n<#65c6ea><b>Yoinked!</b> %s <white>assumed leadership of the party.\n%s",
+                    LINE, Players.trueMiniName(sender), LINE)));
+            }
+        }).exceptionally(throwable -> {
+            Logger.error("Failed to process a party yoink by " + sender, throwable);
+            return null;
+        });
     }
 
     public void trackEmptyPartyDisband(UUID partyId) {
@@ -686,6 +700,10 @@ public class PartyManager implements Bootstrappable {
             .request(Subjects.PREFIX + "party.fetch.request", new byte[0], (message, throwable) -> {
                 if (throwable != null) {
                     Logger.error("Failed to fetch active party list: ", throwable);
+                    return;
+                }
+                if (message == null) {
+                    Logger.warn("Failed to fetch active party list: NATS returned no message");
                     return;
                 }
                 List<Party> partyList = Utils.parseJson(new String(message.getData()), Party.CODEC.list());

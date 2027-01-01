@@ -1,5 +1,6 @@
 package net.cytonic.cytosis.utils;
 
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.regex.Matcher;
@@ -36,7 +37,11 @@ public final class DurationParser {
         if (duration == null) {
             return null;
         }
-        return Instant.now().plus(duration);
+        try {
+            return Instant.now().plus(duration);
+        } catch (DateTimeException | ArithmeticException e) {
+            throw new IllegalArgumentException("Duration is too long: " + input, e);
+        }
     }
 
     /**
@@ -48,25 +53,39 @@ public final class DurationParser {
      */
     @Nullable
     public static Duration parse(String input) {
+        if (input == null || input.isBlank()) {
+            throw new IllegalArgumentException("Duration must not be empty");
+        }
         if (input.equalsIgnoreCase("-1")) {
             return null;
         }
 
-        Matcher matcher = PATTERN.matcher(input);
+        String normalized = input.trim();
+        Matcher matcher = PATTERN.matcher(normalized);
         Duration duration = Duration.ZERO;
+        int position = 0;
 
         while (matcher.find()) {
+            String separator = normalized.substring(position, matcher.start());
+            if (!separator.isEmpty() && !separator.isBlank()) {
+                throw new IllegalArgumentException("Invalid duration: " + input);
+            }
             long amount = Long.parseLong(matcher.group(1));
             String unit = matcher.group(2);
 
             duration = switch (unit) {
-                case "y" -> duration.plusDays(amount * 365);
+                case "y" -> duration.plusDays(Math.multiplyExact(amount, 365));
                 case "d" -> duration.plusDays(amount);
                 case "h" -> duration.plusHours(amount);
                 case "m" -> duration.plusMinutes(amount);
                 case "s" -> duration.plusSeconds(amount);
                 default -> duration;
             };
+            position = matcher.end();
+        }
+        String remainder = normalized.substring(position);
+        if (!remainder.isEmpty() && !remainder.isBlank()) {
+            throw new IllegalArgumentException("Invalid duration: " + input);
         }
         return duration;
     }
@@ -183,5 +202,15 @@ public final class DurationParser {
         }
 
         return builder.toString();
+    }
+
+    /**
+     * Describes how long a punishment lasts, for use in a sentence.
+     *
+     * @param expiry when the punishment ends, or null if it is permanent
+     * @return "permanently", or "for" followed by the full duration
+     */
+    public static String describePunishment(@Nullable Instant expiry) {
+        return expiry == null ? "permanently" : "for " + unparseFull(expiry);
     }
 }

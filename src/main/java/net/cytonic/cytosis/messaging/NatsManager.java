@@ -29,7 +29,9 @@ import net.cytonic.protocol.ProtocolHelper;
 import net.cytonic.protocol.impl.notify.ServerStatusNotifyPacket;
 import net.cytonic.protocol.impl.objects.FetchServersProtocolObject;
 
+import static io.nats.client.ConnectionListener.Events.CLOSED;
 import static io.nats.client.ConnectionListener.Events.CONNECTED;
+import static io.nats.client.ConnectionListener.Events.DISCONNECTED;
 import static io.nats.client.ConnectionListener.Events.RECONNECTED;
 import static io.nats.client.ConnectionListener.Events.RESUBSCRIBED;
 
@@ -60,7 +62,9 @@ public class NatsManager implements Bootstrappable {
     @Override
     public void shutdown() {
         sendServerStatusPacket(false);
-        connection.close();
+        Connection conn = connection;
+        if (conn == null) return; // not connected
+        conn.close();
     }
 
     private void sendServerStatusPacket(boolean isStartup) {
@@ -131,7 +135,7 @@ public class NatsManager implements Bootstrappable {
                 if (!started) {
                     started = true;
                 }
-            } else {
+            } else if (type == DISCONNECTED || type == CLOSED) {
                 Logger.info("Disconnected from NATS server! (%s)", type.name());
                 connection = null;
             }

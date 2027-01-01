@@ -46,9 +46,8 @@ public class EnableCommand extends CytosisCommand {
                 }
 
                 commandDisablingManager.enableCommandGlobally(rawCommand);
-                commandDisablingManager.forAllSubcommands(
-                    command,
-                    subcommand -> commandDisablingManager.enableCommandGlobally(subcommand.getName()));
+                commandDisablingManager.forAllSubcommandPaths(command, rawCommand,
+                    commandDisablingManager::enableCommandGlobally);
                 sender.sendMessage(
                     Msg.greenSplash("ENABLED!", "enabled the '" + rawCommand + "' command on every server."));
                 return;

@@ -290,7 +290,8 @@ public interface Msg {
             
             <gray>Appeal at: </gray><aqua><underlined>https://cytonic.net
             
-            """, banData.reason(), DurationParser.unparse(banData.expiry(), " "), banData.id());
+            """, banData.reason(),
+            banData.expiry() == null ? "Never" : DurationParser.unparse(banData.expiry(), " "), banData.id());
     }
 
     static Component formatMuteMessage(PunishmentData data) {
@@ -301,10 +302,11 @@ public interface Msg {
         return Msg.mm("""
             <red><st>                                                                                </st>
             <gray>You are currently muted for <i>%s</i>.
-            <gray>Your mute will expire in <red>%s</red>.
+            <gray>%s
             
             <dark_gray>Mute ID: %s
             <red><st>                                                                                </st>
-            """, data.reason(), DurationParser.unparse(data.expiry(), " "), data.id());
+            """, data.reason(), data.expiry() == null ? "Your mute is <red>permanent</red>."
+            : "Your mute will expire in <red>" + DurationParser.unparse(data.expiry(), " ") + "</red>.", data.id());
     }
 }

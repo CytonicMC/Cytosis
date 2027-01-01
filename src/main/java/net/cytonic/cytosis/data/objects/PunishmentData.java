@@ -42,4 +42,11 @@ public record PunishmentData(String id, @Nullable String reason, @Nullable Insta
     public PunishmentData(String id, @Nullable String reason, @Nullable Instant expiry) {
         this(id, reason, expiry, null, null, true, false, null);
     }
+
+    /**
+     * @return if this punishment is active, and either permanent or not expired yet
+     */
+    public boolean isInEffect() {
+        return active && (expiry == null || expiry.isAfter(Instant.now()));
+    }
 }

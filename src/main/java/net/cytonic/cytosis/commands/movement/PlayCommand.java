@@ -36,6 +36,7 @@ public class PlayCommand extends CytosisCommand {
                             player.error("Failed to send you to Gilded Gorge! Please try again later.");
                             Logger.error("Failed to send player %s to Gilded Gorge. API Response: %s", player.getUuid(),
                                 val.error());
+                            return;
                         }
                         player.sendToGenericServer(val.serverType(), "Gilded Gorge");
                     });

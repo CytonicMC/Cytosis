@@ -19,6 +19,7 @@ import net.cytonic.cytosis.commands.utils.CytosisCommand;
 import net.cytonic.cytosis.config.Snoops;
 import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.objects.PunishmentData;
+import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.managers.SnooperManager;
 import net.cytonic.cytosis.metrics.Metrics;
 import net.cytonic.cytosis.metrics.MetricsManager;
@@ -58,11 +59,18 @@ public class MuteCommand extends CytosisCommand {
             if (!(sender instanceof CytosisPlayer actor)) return;
             if (!actor.isModerator()) {
                 actor.whoops("You don't have permission to use this command!");
+                return;
             }
 
             final String target = context.get(playerArg);
             final String rawDur = context.get(durationArg);
-            final Instant dur = DurationParser.parseInstant(rawDur);
+            final Instant dur;
+            try {
+                dur = DurationParser.parseInstant(rawDur);
+            } catch (IllegalArgumentException | ArithmeticException e) {
+                actor.whoops("Invalid duration '%s'. Use a value such as 1h, 7d, or -1.", rawDur);
+                return;
+            }
             final String reason = String.join(" ", context.get(reasonArg));
 
             mutePlayer(actor, target, reason, dur);
@@ -71,12 +79,12 @@ public class MuteCommand extends CytosisCommand {
 
     private void mutePlayer(CytosisPlayer actor, String target, String reason, Instant duration) {
         CytonicNetwork network = Cytosis.get(CytonicNetwork.class);
-        if (!network.getLifetimePlayers().containsValue(target)) {
+        UUID uuid = Players.resolveUuid(target);
+        if (uuid == null || !network.getLifetimePlayers().containsKey(uuid)) {
             actor.whoops("The player %s doesn't exist!", target);
             return;
         }
         Database db = Cytosis.get(Database.class);
-        UUID uuid = network.getLifetimeFlattened().getByValue(target.toLowerCase());
 
         PunishmentData data = new PunishmentData(ModerationIds.newMuteId(), reason, actor.getUuid(), duration);
         CompletableFuture.supplyAsync(() -> {
@@ -88,21 +96,25 @@ public class MuteCommand extends CytosisCommand {
             return db.mute(uuid, data);
         }).thenAcceptAsync(aBoolean -> {
             if (aBoolean) {
-                Component snoop = actor.formattedName().append(Msg.grey(" muted "))
+                Component snoop = actor.trueFormattedName().append(Msg.grey(" muted "))
                     .append(SnoopUtils.toTarget(uuid))
-                    .append(Msg.grey(" for " + DurationParser.unparseFull(duration) + "."));
+                    .append(Msg.grey(" " + DurationParser.describePunishment(duration) + "."));
 
                 Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_MUTE, Msg.snoop(snoop));
                 Cytosis.get(MetricsManager.class).addToLongCounter(Metrics.PLAYER_MUTES, 1, Attributes.of(
                     AttributeKey.stringKey("uuid"), uuid.toString(),
                     AttributeKey.stringKey("actor"), actor.getUuid().toString()
                 ));
-                String durationText = DurationParser.unparseFull(duration);
-                actor.sendMessage(Msg.mm("<gray>%s was successfully muted for <red>%s</red>. \n<aqua>Reason: %s",
+                String durationText = DurationParser.describePunishment(duration);
+                actor.sendMessage(Msg.mm("<gray>%s was successfully muted <red>%s</red>. \n<aqua>Reason: %s",
                     Players.trueMiniName(uuid), durationText, reason));
             } else {
                 actor.error("Failed to mute %s.", Players.trueMiniName(uuid));
             }
+        }).exceptionally(throwable -> {
+            Logger.error("Failed to mute " + uuid, throwable);
+            actor.error("An error occurred whilst muting %s!", Players.trueMiniName(uuid));
+            return null;
         });
     }
 }

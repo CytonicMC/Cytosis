@@ -17,6 +17,8 @@ import net.minestom.server.utils.validate.Check;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import net.cytonic.cytosis.logging.Logger;
+
 /**
  * THIS CODE HAS BEEN CREATED BY THE MINESTOM CONTRIBUTORS AND HAS BEEN MODIFIED FOR CYTOSIS. ALL CREDIT GOES TO THE
  * HARDING WORKING INDIVIDUALS THAT HAVE CONTRIBUTED TO MINESTOM. Implements a thread-safe reader and writer for
@@ -49,7 +51,12 @@ final class AccessibleRegionFile implements AutoCloseable {
     public AccessibleRegionFile(@NotNull Path path) throws IOException {
         this.file = new RandomAccessFile(path.toFile(), "rw");
 
-        readHeader();
+        try {
+            readHeader();
+        } catch (IOException | RuntimeException e) {
+            file.close();
+            throw e;
+        }
     }
 
     public static @NotNull String getFileName(int regionX, int regionZ) {
@@ -77,9 +84,14 @@ final class AccessibleRegionFile implements AutoCloseable {
         file.seek(0);
         for (int i = 0; i < MAX_ENTRY_COUNT; i++) {
             int location = locations[i] = file.readInt();
-            if (location != 0) {
-                markLocation(location, false);
+            if (location == 0) continue;
+            if (isInvalidLocation(location)) {
+                // only this chunk is corrupt, the rest of the region is still readable
+                Logger.warn("Ignoring a chunk with an invalid location in a region file (index %d)", i);
+                locations[i] = 0;
+                continue;
             }
+            markLocation(location, false);
         }
 
         // Read timestamps
@@ -88,10 +100,16 @@ final class AccessibleRegionFile implements AutoCloseable {
         }
     }
 
+    private boolean isInvalidLocation(int location) {
+        int sectorCount = location & 0xFF;
+        int sectorStart = location >> 8;
+        return sectorCount == 0 || sectorStart < 2 || (long) sectorStart + sectorCount > freeSectors.size();
+    }
+
     private void markLocation(int location, boolean free) {
         int sectorCount = location & 0xFF;
         int sectorStart = location >> 8;
-        Check.stateCondition(sectorStart + sectorCount > freeSectors.size(), "Invalid sector count");
+        Check.stateCondition(isInvalidLocation(location), "Invalid sector count");
         for (int i = sectorStart; i < sectorStart + sectorCount; i++) {
             freeSectors.set(i, free);
         }
@@ -116,8 +134,13 @@ final class AccessibleRegionFile implements AutoCloseable {
             };
 
             // Read the raw content
+            int sectorCount = location & 0xFF;
+            long maxLength = (long) sectorCount * SECTOR_SIZE - CHUNK_HEADER_LENGTH;
+            if (length < 1 || length - 1L > maxLength) {
+                throw new IOException("Invalid chunk length: " + length);
+            }
             byte[] data = new byte[length - 1];
-            file.read(data);
+            file.readFully(data);
 
             // Parse it as a compound tag
             return TAG_READER.read(new ByteArrayInputStream(data), compression);
@@ -163,7 +186,9 @@ final class AccessibleRegionFile implements AutoCloseable {
             int newLocation = (firstSector << 8) | sectorCount;
 
             // Mark the sectors as used & free the old sectors
-            markLocation(oldLocation, true);
+            if (oldLocation != 0) {
+                markLocation(oldLocation, true);
+            }
             markLocation(newLocation, false);
 
             // Write the chunk data
@@ -182,16 +207,16 @@ final class AccessibleRegionFile implements AutoCloseable {
     }
 
     private int findFreeSectors(int length) {
-        for (int start = 0; start < freeSectors.size() - length; start++) {
+        for (int start = 0; start <= freeSectors.size() - length; start++) {
             boolean found = true;
             for (int i = 0; i < length; i++) {
-                if (!freeSectors.getBoolean(start++)) {
+                if (!freeSectors.getBoolean(start + i)) {
                     found = false;
                     break;
                 }
             }
             if (found) {
-                return start - length;
+                return start;
             }
         }
         return -1;

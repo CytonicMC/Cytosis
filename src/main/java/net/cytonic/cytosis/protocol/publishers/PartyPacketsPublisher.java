@@ -42,7 +42,7 @@ public class PartyPacketsPublisher {
                     future.completeExceptionally(throwable);
                     return;
                 }
-                future.complete(response);
+                future.complete(response == null ? internalError() : response);
             });
 
         return future;
@@ -68,7 +68,7 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
-            future.complete(response);
+            future.complete(response == null ? internalError() : response);
         });
         return future;
     }
@@ -86,7 +86,7 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
-            future.complete(response);
+            future.complete(response == null ? internalError() : response);
         });
         return future;
     }
@@ -98,7 +98,7 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
-            future.complete(response);
+            future.complete(response == null ? internalError() : response);
         });
         return future;
     }
@@ -110,8 +110,7 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
-
-            future.complete(response);
+            future.complete(response == null ? internalError() : response);
         });
         return future;
     }
@@ -124,8 +123,12 @@ public class PartyPacketsPublisher {
                 future.completeExceptionally(throwable);
                 return;
             }
-            future.complete(response);
+            future.complete(response == null ? internalError() : response);
         });
         return future;
+    }
+
+    private static GenericResponse internalError() {
+        return new GenericResponse(false, "INTERNAL_ERROR");
     }
 }

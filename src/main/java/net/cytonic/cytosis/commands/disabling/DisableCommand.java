@@ -47,8 +47,8 @@ public class DisableCommand extends CytosisCommand {
                 }
 
                 commandDisablingManager.disableCommandGlobally(rawCommand);
-                commandDisablingManager.forAllSubcommands(command,
-                    subcommand -> commandDisablingManager.disableCommandGlobally(subcommand.getName()));
+                commandDisablingManager.forAllSubcommandPaths(command, rawCommand,
+                    commandDisablingManager::disableCommandGlobally);
                 sender.sendMessage(
                     Msg.redSplash("DISABLED!", "disabled the '%s' command on every server.", rawCommand));
                 return;

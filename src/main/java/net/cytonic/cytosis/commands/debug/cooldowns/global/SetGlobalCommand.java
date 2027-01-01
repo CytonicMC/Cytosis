@@ -46,7 +46,17 @@ public class SetGlobalCommand extends CytosisCommand {
                 return;
             }
 
-            Instant expiry = DurationParser.parseInstant(String.join(" ", duration));
+            Instant expiry;
+            try {
+                expiry = DurationParser.parseInstant(String.join(" ", duration));
+            } catch (IllegalArgumentException | ArithmeticException e) {
+                player.whoops("Invalid duration '%s'. Use a value such as 30s, 1h, or 7d.", String.join(" ", duration));
+                return;
+            }
+            if (expiry == null) {
+                player.whoops("Invalid cooldown expiry. The -1 permanent duration is not supported here.");
+                return;
+            }
             Key node = Key.key(context.get(nodeArg));
             cooldown.setGlobal(node, expiry);
             player.success("Set the global cooldown <yellow>'%s'</yellow> to expire in %s.",

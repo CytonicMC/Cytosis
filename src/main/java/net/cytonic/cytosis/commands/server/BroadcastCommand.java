@@ -31,7 +31,7 @@ public class BroadcastCommand extends CytosisCommand {
         addSyntax((_, context) -> {
             if (!Cytosis.getOnlinePlayers().isEmpty()) {
                 Component broadcast = Msg.aquaSplash("Broadcast",
-                    "» <white>" + String.join(" ", context.get(broadcastArgument)));
+                    "» <white>%s", String.join(" ", context.get(broadcastArgument)));
                 if (context.get(serverArgument).equalsIgnoreCase("this")) {
                     Cytosis.getOnlinePlayers().forEach(player -> player.sendMessage(broadcast));
                 } else if (context.get(serverArgument).equalsIgnoreCase("all")) {

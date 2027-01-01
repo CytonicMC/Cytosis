@@ -64,46 +64,43 @@ public class PreferenceManager implements Bootstrappable {
     }
 
 
+    /**
+     * Drops the cached preferences. Changes are saved as they are made, and every server in the network caches them, so
+     * writing them here would overwrite newer changes made elsewhere.
+     */
     public void unloadPlayerPreferences(UUID uuid) {
-        if (!preferenceData.containsKey(uuid)) return;
-        Thread.ofVirtual().start(() -> db.updatePreferences(uuid, preferenceData.remove(uuid)));
+        preferenceData.remove(uuid);
+    }
+
+    private void setAndSave(UUID uuid, Preference<?> preference) {
+        PreferenceData data = preferenceData.get(uuid);
+        if (data != null) {
+            data.set(preference);
+            Thread.startVirtualThread(() -> db.updatePreferences(uuid, data));
+            return;
+        }
+        // not cached, so load the rest of them first instead of replacing them
+        Thread.startVirtualThread(() -> {
+            PreferenceData loaded = db.loadPlayerPreferences(uuid);
+            loaded.set(preference);
+            db.updatePreferences(uuid, loaded);
+        });
     }
 
     @SuppressWarnings("unchecked")
     public <T> void updatePlayerPreference_UNSAFE(UUID uuid, Key key, @Nullable T value) {
         Preference<?> entry = PREFERENCE_REGISTRY.get(key);
-
         if (value != null && !entry.getType().isAssignableFrom(value.getClass())) {
             throw new IllegalArgumentException(
                 "Cannot set a preference of type " + value.getClass().getSimpleName() + " with a preference of type "
                     + entry.getType().getSimpleName());
         }
-
-        Preference<T> safe = (Preference<T>) entry;
-        safe = safe.withValue(value);
-        if (!preferenceData.containsKey(uuid)) {
-            PreferenceData data = new PreferenceData(new ArrayList<>());
-            data.get(safe);
-            preferenceData.put(uuid, data);
-            return;
-        }
-
-        preferenceData.get(uuid).set(safe);
-        Thread.startVirtualThread(() -> db.updatePreferences(uuid, preferenceData.get(uuid)));
+        setAndSave(uuid, ((Preference<T>) entry).withValue(value));
     }
 
     @SneakyThrows
     public <T> void updatePlayerPreference(UUID uuid, Preference<T> pref, T val) {
-        Preference<T> preference = pref.withValue(val);
-
-        if (!preferenceData.containsKey(uuid)) {
-            PreferenceData data = new PreferenceData(new ArrayList<>());
-            data.set(preference);
-            preferenceData.put(uuid, data);
-            return;
-        }
-        preferenceData.get(uuid).set(preference);
-        Thread.startVirtualThread(() -> db.updatePreferences(uuid, preferenceData.get(uuid)));
+        setAndSave(uuid, pref.withValue(val));
     }
 
     @SuppressWarnings("unchecked")

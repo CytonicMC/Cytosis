@@ -88,7 +88,7 @@ public class CytosisPlayer extends CombatPlayerImpl implements NetworkPlayer, Pr
         RankManager rm = Cytosis.get(RankManager.class);
         UUID uuid = gameProfile.uuid();
         rm.loadPlayerNow(uuid);
-        Cytosis.get(PreferenceManager.class).loadPlayerPreferencesNow(uuid, false);
+        Cytosis.get(PreferenceManager.class).loadPlayerPreferencesNow(uuid, true);
 
         this.sidebarController = new SidebarController<>(this);
         this.currentSidebar = null;
@@ -412,15 +412,17 @@ public class CytosisPlayer extends CombatPlayerImpl implements NetworkPlayer, Pr
         if (!isVanished()) return super.getMetadataPacket();
         Map<Integer, Metadata.Entry<?>> entries = new HashMap<>(metadata.getEntries());
         Metadata.Entry<Byte> entry = (Metadata.Entry<Byte>) entries.get(0);
-        entries.put(0, Metadata.Byte((byte) (entry.value() | 0x60)));
+        byte flags = entry == null ? 0 : entry.value(); // not present until a flag changes
+        entries.put(0, Metadata.Byte((byte) (flags | 0x60)));
 
         return new EntityMetaDataPacket(getEntityId(), entries);
     }
 
     @Override
     public void sendPacketToViewersAndSelf(@NotNull SendablePacket packet) {
-        if (!(packet instanceof EntityMetaDataPacket p)) {
+        if (!(packet instanceof EntityMetaDataPacket)) {
             super.sendPacketToViewersAndSelf(packet);
+            return;
         }
 
         if (!isVanished()) {

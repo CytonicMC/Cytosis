@@ -20,8 +20,10 @@ import net.cytonic.cytosis.data.MongoDatabase;
 import net.cytonic.cytosis.data.enums.ChatChannel;
 import net.cytonic.cytosis.data.objects.ChatMessage;
 import net.cytonic.cytosis.logging.Logger;
+import net.cytonic.cytosis.parties.PartyManager;
 import net.cytonic.cytosis.utils.Msg;
 import net.cytonic.cytosis.utils.Utils;
+import net.cytonic.protocol.data.objects.Party;
 
 import static com.mongodb.client.model.Filters.and;
 import static com.mongodb.client.model.Filters.eq;
@@ -133,6 +135,11 @@ interface ReportTypes {
                 if (channel == ChatChannel.PRIVATE_MESSAGE) {
                     filters.add(eq("recipient", sender.toString()));
                 }
+                if (channel == ChatChannel.PARTY) {
+                    // don't show someone the messages of a party they aren't part of
+                    Party party = Cytosis.get(PartyManager.class).getPlayerParty(target);
+                    if (party == null || !party.getAllPlayers().contains(sender)) throw new NoContextException();
+                }
 
                 List<ChatMessage> messages = Cytosis.get(MongoDatabase.class).getDocuments(
                     "player-messages",
@@ -145,25 +152,18 @@ interface ReportTypes {
                 ReportContext<ChatReport> ctx = new ChatReportContext(messages, channel);
                 Report<ChatReport> report = Report.create(this, ctx, sender, target);
 
-                String miniContext = "";
-                int counter = 0;
-                for (ChatMessage message : messages) {
-                    if (counter > 10) break;
-                    counter++;
-                    miniContext += "\n  > " + message.content();
-                }
-                if (messages.size() > 10) {
-                    miniContext += "\n<dark_gray><i>+ " + (messages.size() - 10) + " more...";
-                }
-
                 Component summary = Msg.mm("""
                         <green>Channel:</green> <aqua>%s</aqua>
                         <green>Messages:</green> <aqua>%d</aqua>
                         
-                        <green>Messages:</green>\
-                        %s
-                        """, Utils.captializeFirstLetters(channel.name().replace("_", " ").toLowerCase()),
-                    messages.size(), miniContext);
+                        <green>Messages:</green>""",
+                    Utils.captializeFirstLetters(channel.name().replace("_", " ").toLowerCase()), messages.size());
+                for (ChatMessage message : messages.subList(0, Math.min(messages.size(), 10))) {
+                    summary = summary.append(Component.text("\n  > " + message.content()));
+                }
+                if (messages.size() > 10) {
+                    summary = summary.append(Msg.mm("\n<dark_gray><i>+ %d more...", messages.size() - 10));
+                }
 
                 return Cytosis.get(ReportManager.class).getSubmitMenu(user, report, summary);
             });

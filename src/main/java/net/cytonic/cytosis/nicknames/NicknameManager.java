@@ -4,7 +4,6 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -58,11 +57,12 @@ public class NicknameManager implements Bootstrappable {
         });
     }
 
-    public static String translateSkin(CytosisPlayer player, String skin) {
+    public static String translateSkin(CytosisPlayer player, @Nullable String skin) {
         if (skin == null) {
             return "<#BE9025>Steve/Alex skin</#BE9025>";
         }
-        if (skin.equals(Objects.requireNonNull(player.getSkin()).textures())) {
+        PlayerSkin trueSkin = player.getTrueSkin();
+        if (trueSkin != null && skin.equals(trueSkin.textures())) {
             return "<#BE9025>My normal skin</#BE9025>";
         }
         return "<#BE9025>Random Skin</#BE9025>";
@@ -85,17 +85,19 @@ public class NicknameManager implements Bootstrappable {
         CytosisPlayer player = Cytosis.getPlayer(playerUuid).get();
         UUID masked = maskedUuids.computeIfAbsent(playerUuid, uuid -> UUID.randomUUID());
 
+        data = data.withUuid(masked); // viewers added later are sent this one
         nicknames.put(playerUuid, data);
         addToTrackedNicknames(playerUuid, data.nickname());
         sendNicknamePacketsToAll(player, masked, false);
         player.updatePreference(Preferences.NICKNAME_DATA, data);
 
+        PlayerSkin skin = data.skin();
         Component msg = player.trueFormattedName().append(Msg.aqua(" has been nicked to "))
             .append(player.formattedName())
             .append(
                 Msg.aqua(" (Skin: %s)!",
                     Msg.stripTags(
-                        translateSkin(player, Objects.requireNonNull(data.skin()).textures()).replace("My", "Their"))));
+                        translateSkin(player, skin == null ? null : skin.textures()).replace("My", "Their"))));
 
         Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_NICKNAME, Msg.snoop(msg));
     }
@@ -185,8 +187,10 @@ public class NicknameManager implements Bootstrappable {
         NicknameData data = player.getPreference(Preferences.NICKNAME_DATA);
         if (data == null) return;
         UUID maskedUuid = data.uuid();
-        if (maskedUuid == null) {
+        if (maskedUuid == null || data.isEmpty()) {
             maskedUuid = UUID.randomUUID();
+            data = data.withUuid(maskedUuid);
+            player.updatePreference(Preferences.NICKNAME_DATA, data);
         }
         this.maskedUuids.put(player.getUuid(), maskedUuid);
         this.nicknames.put(player.getUuid(), data);

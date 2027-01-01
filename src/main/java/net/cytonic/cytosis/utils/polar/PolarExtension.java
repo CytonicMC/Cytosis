@@ -78,7 +78,7 @@ public class PolarExtension implements PolarWorldAccess {
                 Holder<PaintingVariant> var = MinecraftServer.getPaintingVariantRegistry().get(Key.key(variant));
                 if (var == null) {
                     Logger.error("Unknown painting variant: " + variant + " - skipping entity");
-                    return;
+                    continue;
                 }
                 Entity entity = new Entity(EntityType.PAINTING);
                 PaintingMeta meta = (PaintingMeta) entity.getEntityMeta();
@@ -98,6 +98,7 @@ public class PolarExtension implements PolarWorldAccess {
                 meta.setRotation(Rotation.valueOf(rotation));
                 meta.setDirection(Direction.valueOf(dir));
                 meta.setItem(itemStack);
+                meta.setInvisible(binaryTag.getBoolean("invisible"));
                 MinecraftServer.getSchedulerManager().scheduleNextTick(() -> entity.setInstance(instance, pos));
             }
         }
@@ -132,6 +133,7 @@ public class PolarExtension implements PolarWorldAccess {
                     .putString("direction", meta.getDirection().name())
                     .put("item", meta.getItem().toItemNBT())
                     .putString("rotation", meta.getRotation().name())
+                    .putBoolean("invisible", meta.isInvisible())
                     .build();
                 writeTag(userData, binaryTag);
             }

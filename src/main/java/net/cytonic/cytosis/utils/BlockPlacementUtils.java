@@ -334,7 +334,6 @@ public class BlockPlacementUtils {
                 boolean wStair = Arrays.stream(STAIRS).anyMatch(w::compare);
                 // we don't really care if it's not a stair
 
-                BlockFace original = BlockFace.valueOf(b.getProperty("facing").toUpperCase());
 
                 Block[] neighbors = {n, e, s, w};
                 boolean[] hasStair = {nStair, eStair, sStair, wStair};
@@ -342,7 +341,7 @@ public class BlockPlacementUtils {
 
                 for (int j = 0; j < 4; j++) {
                     if (hasStair[j] && neighbors[j].getProperty("half").equals(b.getProperty("half"))) {
-                        int dirIndex = original.ordinal();
+                        int dirIndex = FACING_INDEX.get(b.getProperty("facing"));
                         int facingIndex = FACING_INDEX.get(neighbors[j].getProperty("facing"));
                         String shape = SHAPE_LOOKUP[dirIndex][isOuter[j] ? 0 : 1][facingIndex % 2];
                         return b.withProperty("shape", shape);

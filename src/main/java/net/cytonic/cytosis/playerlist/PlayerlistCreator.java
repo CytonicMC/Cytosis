@@ -7,7 +7,9 @@ import java.util.function.Function;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
 import net.kyori.adventure.text.format.TextDecoration.State;
+import net.minestom.server.entity.PlayerSkin;
 import net.minestom.server.network.packet.server.play.PlayerInfoUpdatePacket;
+import org.jetbrains.annotations.Nullable;
 
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.data.enums.PlayerRank;
@@ -35,8 +37,7 @@ public interface PlayerlistCreator<P extends CytosisPlayer> {
                     p.getRank().getPrefix().color(NamedTextColor.GRAY).decorate(STRIKETHROUGH, ITALIC)
                         .append(p.getTrueName().color(NamedTextColor.GRAY).decorate(STRIKETHROUGH, ITALIC))
                         .append(nicked),
-                    p.getRank().ordinal(), new PlayerInfoUpdatePacket.Property("textures", p.getSkin()
-                    .textures(), p.getTrueSkin().signature())));
+                    p.getRank().ordinal(), favicon(p.getTrueSkin())));
                 continue;
             }
             if (p.isNicked()) {
@@ -44,9 +45,7 @@ public interface PlayerlistCreator<P extends CytosisPlayer> {
                 if (player.getUuid().equals(p.getUuid())) {
                     players.add(new PlayerListEntry(rank.getPrefix()
                         .append(p.getTrueName().color(rank.getTeamColor().textColor())), rank.ordinal(),
-                        new PlayerInfoUpdatePacket.Property("textures", p.getTrueSkin()
-                            .textures(), p.getTrueSkin()
-                            .signature())));
+                        favicon(p.getTrueSkin())));
                     continue;
                 }
 
@@ -54,30 +53,29 @@ public interface PlayerlistCreator<P extends CytosisPlayer> {
                     players.add(new PlayerListEntry(
                         rank.getPrefix().append(p.getTrueName().color(rank.getTeamColor().textColor()))
                             .append(Msg.darkAqua(" \uD83C\uDFAD")), p.getRank()
-                        .ordinal(), new PlayerInfoUpdatePacket.Property("textures", p.getTrueSkin()
-                        .textures(), p.getTrueSkin()
-                        .signature())));
+                        .ordinal(), favicon(p.getTrueSkin())));
                     continue;
                 }
             }
             PlayerRank rank = p.getRank();
             players.add(new PlayerListEntry(p.formattedName(), rank.ordinal(),
-                new PlayerInfoUpdatePacket.Property("textures", p.getSkin()
-                    .textures(), p.getSkin()
-                    .signature())));
+                favicon(p.getSkin())));
         }
 
         Column playerCol = new Column(Msg.mm("<dark_purple><b>        Players    "), PlayerListFavicon.PURPLE);
-        if (players.size() >= 19) {
-            int extra = players.size() - 19;
+        if (players.size() > 19) {
+            int extra = players.size() - 18;
             players = new ArrayList<>(players.subList(0, 18));
-            players.add(new PlayerListEntry(Msg.mm("<italic> + " + extra + " more"), 100));
-        } else {
-            playerCol.setEntries(new ArrayList<>(players));
-            players.clear();
+            players.add(new PlayerListEntry(Msg.mm("<italic> + %d more", extra), 100));
         }
+        playerCol.setEntries(players);
         return playerCol;
     };
+
+    private static PlayerInfoUpdatePacket.Property favicon(@Nullable PlayerSkin skin) {
+        if (skin == null) return PlayerListFavicon.GREY.getProperty();
+        return new PlayerInfoUpdatePacket.Property("textures", skin.textures(), skin.signature());
+    }
 
     /**
      * Creates all the categories for the playerlist

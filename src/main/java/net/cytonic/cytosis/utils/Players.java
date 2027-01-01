@@ -116,6 +116,18 @@ public class Players {
     }
 
     /**
+     * Formats the player exactly as they were typed by someone, so the result never reveals whether, or as whom, the
+     * player is nicked.
+     *
+     * @param input The name, nickname or UUID that was entered
+     * @return The formatted name, or the input itself if it isn't a name
+     */
+    public static String miniNameAsTyped(String input) {
+        String name = miniNameFragile(input);
+        return name == null ? input : name;
+    }
+
+    /**
      * Attempts to resolve a player's UUID from a string. The string can be the player's nickname, username, or UUID. It
      * is case-insensitive.
      *

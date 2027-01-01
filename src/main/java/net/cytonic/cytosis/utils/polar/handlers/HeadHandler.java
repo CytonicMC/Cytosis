@@ -20,6 +20,7 @@ public class HeadHandler implements BlockHandler {
 
     public static void setup() {
         new HeadHandler("minecraft:player_head");
+        new HeadHandler("minecraft:skull"); // the id of the block entity, which worlds are saved with
     }
 
     @Override

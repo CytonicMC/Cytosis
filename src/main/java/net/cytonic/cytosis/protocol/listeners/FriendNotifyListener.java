@@ -5,7 +5,6 @@ import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.minestom.server.entity.Player;
 
-import net.cytonic.cytosis.CytonicNetwork;
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.managers.FriendManager;
 import net.cytonic.cytosis.messaging.Subjects;
@@ -109,7 +108,7 @@ public class FriendNotifyListener {
 
     @NotifyHandler(subject = Subjects.FRIEND_REMOVE)
     private void handleFriendRemove(FriendNotifyPacket.Packet packet) {
-        CytonicNetwork network = Cytosis.get(CytonicNetwork.class);
+        Cytosis.get(FriendManager.class).removeCachedFriend(packet.sender(), packet.recipient());
 
         for (CytosisPlayer player : Cytosis.getOnlinePlayers()) {
             if (player.getUuid().equals(packet.recipient())) {

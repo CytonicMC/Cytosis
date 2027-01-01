@@ -23,7 +23,13 @@ public class ParticleEngine {
     public static final Tag<ParticleEngine> TAG = Tag.Transient("cytosis:particle-engine");
     public static final int THREAD_POOL_SIZE = 1;
     private final Instance instance;
-    private final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(THREAD_POOL_SIZE);
+    // shared between all engines, so that unregistered instances don't each leave a thread behind
+    private static final ScheduledExecutorService SCHEDULER = Executors.newScheduledThreadPool(THREAD_POOL_SIZE,
+        runnable -> {
+            Thread thread = new Thread(runnable, "particle-engine");
+            thread.setDaemon(true);
+            return thread;
+        });
 
     private ParticleAudience getAudience() {
         return ParticleAudience.of(instance);

@@ -54,10 +54,10 @@ class InviteCommand extends CytosisCommand {
                         case "INTERNAL_ERROR" -> player.error("An error occurred whilst processing your request.");
                         case "ERR_SEND_TO_SELF" -> player.whoops("You cannot invite yourself!");
                         case "ERR_ALREADY_IN_PARTY" -> player.whoops("%s<gray> is already in the party.",
-                            Players.miniName(op.uuid()));
+                            Players.miniNameAsTyped(raw));
                         case "ERR_NO_PERMISSION" -> player.whoops("You don't have permission to send invitations.");
                         case "ERR_ALREADY_INVITED" -> player.whoops("%s<gray> has already been invited to the party.",
-                            Players.miniName(op.uuid()));
+                            Players.miniNameAsTyped(raw));
                         default -> player.whoops("An unknown error occurred while processing your request <red>(%s)",
                             p.message());
                     }
