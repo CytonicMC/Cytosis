@@ -5,7 +5,6 @@ import net.minestom.server.command.CommandSender;
 import net.minestom.server.command.builder.arguments.Argument;
 import net.minestom.server.command.builder.exception.ArgumentSyntaxException;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
-import net.minestom.server.network.NetworkBuffer;
 import org.jetbrains.annotations.NotNull;
 
 import net.cytonic.cytosis.Cytosis;
@@ -41,11 +40,6 @@ public class ArgumentPlayer extends Argument<CytosisPlayer> {
 
     @Override
     public @NotNull ArgumentParserType parser() {
-        return ArgumentParserType.STRING;
-    }
-
-    @Override
-    public byte[] nodeProperties() {
-        return NetworkBuffer.makeArray(NetworkBuffer.VAR_INT, 0); // Single word
+        return ArgumentParserType.WORD;
     }
 }
