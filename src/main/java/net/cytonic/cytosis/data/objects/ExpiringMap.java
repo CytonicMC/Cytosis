@@ -11,6 +11,9 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 
+import net.minestom.server.MinecraftServer;
+import net.minestom.server.network.ConnectionManager;
+
 public class ExpiringMap<V> extends ConcurrentHashMap<UUID, V> {
 
     // we use a weak reference to ensure that the maps won't be prevented from being GC'd
@@ -36,7 +39,15 @@ public class ExpiringMap<V> extends ConcurrentHashMap<UUID, V> {
         SCHEDULER.schedule(() -> removeNow(player), EXPIRY_DELAY.toMillis(), TimeUnit.MILLISECONDS);
     }
 
+    private static boolean isConnected(UUID player) {
+        ConnectionManager connections = MinecraftServer.getConnectionManager();
+        return connections.getOnlinePlayerByUuid(player) != null
+            || connections.getConfigPlayers().stream().anyMatch(p -> p.getUuid().equals(player));
+    }
+
     private static void removeNow(UUID player) {
+        // they're back already, so this data belongs to their new session
+        if (isConnected(player)) return;
         cleanup();
         for (WeakReference<ExpiringMap<?>> instance : new ArrayList<>(INSTANCES)) {
             ExpiringMap<?> map = instance.get();

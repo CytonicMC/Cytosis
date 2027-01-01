@@ -1,6 +1,5 @@
 package net.cytonic.cytosis.managers;
 
-import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -45,55 +44,66 @@ public class FriendManager implements Bootstrappable {
 
     public void loadFriends(UUID uuid) {
         CompletableFuture.supplyAsync(() -> db.loadFriends(uuid))
-            .thenAccept(uuids -> friends.put(uuid, new HashSet<>(uuids)))
+            .thenAccept(uuids -> friends.put(uuid, concurrentCopy(uuids)))
             .exceptionally(throwable -> {
                 Logger.error("Failed to load friends!", throwable);
                 return null;
             });
     }
 
-    public void addCachedFriend(UUID uuid, UUID friend) {
-        Set<UUID> list = friends.computeIfAbsent(uuid, _ -> ConcurrentHashMap.newKeySet());
-        list.add(friend);
-
-        Set<UUID> friendList = friends.computeIfAbsent(friend, _ -> ConcurrentHashMap.newKeySet());
-        friendList.add(uuid);
+    private static Set<UUID> concurrentCopy(Set<UUID> uuids) {
+        Set<UUID> copy = ConcurrentHashMap.newKeySet();
+        copy.addAll(uuids);
+        return copy;
     }
 
+    /**
+     * Updates the cached friend lists of both players. Lists which aren't loaded on this server are left alone.
+     */
+    public void addCachedFriend(UUID uuid, UUID friend) {
+        friends.computeIfPresent(uuid, (_, list) -> {
+            list.add(friend);
+            return list;
+        });
+        friends.computeIfPresent(friend, (_, list) -> {
+            list.add(uuid);
+            return list;
+        });
+    }
+
+    /**
+     * Updates the cached friend lists of both players. Lists which aren't loaded on this server are left alone.
+     */
+    public void removeCachedFriend(UUID uuid, UUID friend) {
+        friends.computeIfPresent(uuid, (_, list) -> {
+            list.remove(friend);
+            return list;
+        });
+        friends.computeIfPresent(friend, (_, list) -> {
+            list.remove(uuid);
+            return list;
+        });
+    }
 
     public void addFriend(UUID uuid, UUID friend) {
         if (uuid.equals(friend)) {
             return; // you can't do that!
         }
-        addFriendRecursive(uuid, friend, true);
-    }
-
-    private void addFriendRecursive(UUID uuid, UUID friend, boolean recursive) {
-        Set<UUID> list = friends.computeIfAbsent(uuid, _ -> ConcurrentHashMap.newKeySet());
-        list.add(friend);
-
-        Thread.startVirtualThread(() -> db.updateFriends(uuid, list));
-
-        if (recursive) { // add the other player to their friends' list
-            addFriendRecursive(friend, uuid, false);
-        }
+        addCachedFriend(uuid, friend);
+        Thread.startVirtualThread(() -> {
+            db.addFriend(uuid, friend);
+            db.addFriend(friend, uuid);
+        });
     }
 
     public void removeFriend(UUID uuid, UUID friend) {
         if (uuid.equals(friend)) return;
-        removeFriendRecursive(uuid, friend, true);
+        removeCachedFriend(uuid, friend);
+        Thread.startVirtualThread(() -> {
+            db.removeFriend(uuid, friend);
+            db.removeFriend(friend, uuid);
+        });
         Cytosis.get(FriendPacketsPublisher.class).sendFriendRemove(uuid, friend);
-    }
-
-    private void removeFriendRecursive(UUID uuid, UUID friend, boolean recursive) {
-        Set<UUID> list = friends.computeIfAbsent(uuid, _ -> ConcurrentHashMap.newKeySet());
-        list.remove(friend);
-
-        Thread.startVirtualThread(() -> db.updateFriends(uuid, list));
-
-        if (recursive) {
-            removeFriendRecursive(friend, uuid, false);
-        }
     }
 
     public void listFriends(CytosisPlayer player) {

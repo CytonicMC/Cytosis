@@ -212,7 +212,7 @@ public class NetworkCooldownManager implements Bootstrappable {
             UUID uuid = UUID.fromString(personalKey.split("COOLDOWN_PERSONAL_KEY:")[1]);
 
             Map<String, String> results = redis.getHash(personalKey);
-            Map<Key, Instant> personalMap = new HashMap<>();
+            Map<Key, Instant> personalMap = new ConcurrentHashMap<>();
 
             results.forEach((key, value) -> personalMap.put(Key.key(key), Instant.parse(value)));
             personal.put(uuid, personalMap);

@@ -115,6 +115,13 @@ public class ShutdownHandler {
     private static void shutdownComponents() {
         Map<Class<?>, Object> components = Cytosis.CONTEXT.getComponents();
         components.values().stream().filter(component -> component instanceof Bootstrappable)
-            .map(Bootstrappable.class::cast).forEach(Bootstrappable::shutdown);
+            .map(Bootstrappable.class::cast).forEach(component -> {
+                try {
+                    component.shutdown();
+                } catch (Exception e) {
+                    // one component failing must not stop the others from shutting down
+                    Logger.LOGGER.error("Failed to shut down {}", component.getClass().getSimpleName(), e);
+                }
+            });
     }
 }

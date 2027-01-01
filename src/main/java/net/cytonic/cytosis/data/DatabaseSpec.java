@@ -64,7 +64,9 @@ public sealed interface DatabaseSpec permits Database {
 
     Set<UUID> loadFriends(UUID player);
 
-    boolean updateFriends(UUID player, Set<UUID> friends);
+    boolean addFriend(UUID player, UUID friend);
+
+    boolean removeFriend(UUID player, UUID friend);
 
     boolean updatePreferences(UUID player, PreferenceData data);
 

@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.stream.Collectors;
 
 import redis.clients.jedis.DefaultJedisClientConfig;
 import redis.clients.jedis.RedisClient;
@@ -158,7 +159,8 @@ public class RedisDatabase implements Bootstrappable {
      * @return the set of keys associated with the pattern
      */
     public Set<String> getKeys(String pattern) {
-        return client.keys(pattern);
+        return client.keys(prefix + pattern).stream().map(key -> key.substring(prefix.length()))
+            .collect(Collectors.toSet());
     }
 
     /**

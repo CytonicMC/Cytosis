@@ -44,6 +44,7 @@ import static com.mongodb.client.model.Filters.eq;
 import static com.mongodb.client.model.Filters.gt;
 import static com.mongodb.client.model.Filters.or;
 import static com.mongodb.client.model.Updates.set;
+import static com.mongodb.client.model.Updates.setOnInsert;
 
 @CytosisComponent(dependsOn = {MongoDatabase.class, RedisDatabase.class})
 @NotNullByDefault
@@ -67,6 +68,19 @@ public non-sealed class Database implements DatabaseSpec {
      */
     private static Bson activePunishment() {
         return and(eq("active", true), or(eq("expiry", null), gt("expiry", Instant.now().toEpochMilli())));
+    }
+
+    /**
+     * Older versions could upsert punishments holding nothing but revocation details. Those can't be decoded, and would
+     * otherwise stop every player from loading.
+     */
+    private static Document dropIncompletePunishments(Document entry) {
+        for (String key : List.of("banData", "muteData")) {
+            if (entry.get(key) instanceof Document punishment && !punishment.containsKey("id")) {
+                entry.remove(key);
+            }
+        }
+        return entry;
     }
 
     private MongoDatabase db() {
@@ -113,7 +127,8 @@ public non-sealed class Database implements DatabaseSpec {
     @Override
     public boolean unban(UUID player, @Nullable UUID issuer, String justification) {
         try {
-            db().updateDocument(player, BANNED, Updates.combine(
+            // not an upsert, revoking a missing punishment must not create a broken one
+            db().getCollection(BANNED).updateOne(eq("_id", player), Updates.combine(
                 set("active", false),
                 set("revoked", true),
                 set("revocation_reason", justification),
@@ -131,7 +146,8 @@ public non-sealed class Database implements DatabaseSpec {
     @Override
     public boolean unmute(UUID player, @Nullable UUID issuer, String justification) {
         try {
-            db().updateDocument(player, MUTED, Updates.combine(
+            // not an upsert, revoking a missing punishment must not create a broken one
+            db().getCollection(MUTED).updateOne(eq("_id", player), Updates.combine(
                 set("active", false),
                 set("revoked", true),
                 set("revocation_reason", justification),
@@ -195,14 +211,20 @@ public non-sealed class Database implements DatabaseSpec {
     @Override
     public boolean trackPlayer(CytosisPlayer player) {
         try {
-            db().setDocumentJson(player.getUuid(), PLAYERS,
-                new PlayerData(player.getUuid(), player.getUsername(), player.getRank(), 0, Instant.now(),
-                    Instant.now()).toJson());
+            // only refresh what a join changes, the rest of the record must survive
+            long now = Instant.now().toEpochMilli();
+            db().updateDocument(player.getUuid(), PLAYERS, Updates.combine(
+                set("uuid", player.getUuid().toString()),
+                set("username", player.getTrueUsername()),
+                set("last_seen", now),
+                setOnInsert("rank", player.getTrueRank().name()),
+                setOnInsert("amber", 0),
+                setOnInsert("first_join", now)
+            ));
         } catch (Exception e) {
             Logger.error("Error creating player record: ", e);
             return false;
         }
-        // todo: make sure we aint wiping people's amber
         return true;
     }
 
@@ -222,6 +244,7 @@ public non-sealed class Database implements DatabaseSpec {
             ))
             .into(new ArrayList<>());
 
+        docs.forEach(Database::dropIncompletePunishments);
         return docs.stream().map(
             document -> PlayerEntry.CODEC.decode(Transcoder.JSON, JsonParser.parseString(document.toJson()))
                 .orElseThrow()).toList();
@@ -243,6 +266,7 @@ public non-sealed class Database implements DatabaseSpec {
 
                 Aggregates.addFields(new Field<>("data", "$$ROOT"))
             ))
+            .map(Database::dropIncompletePunishments)
             .map(document ->
                 PlayerEntry.CODEC.decode(
                     Transcoder.JSON,
@@ -270,9 +294,20 @@ public non-sealed class Database implements DatabaseSpec {
     }
 
     @Override
-    public boolean updateFriends(UUID player, Set<UUID> friends) {
+    public boolean addFriend(UUID player, UUID friend) {
         try {
-            db().setDocumentJson(player, FRIENDS, new PlayerFriends(friends).toJson());
+            db().updateDocument(player, FRIENDS, Updates.addToSet("friends", friend.toString()));
+        } catch (Exception e) {
+            Logger.error("Failed to save friends: ", e);
+            return false;
+        }
+        return true;
+    }
+
+    @Override
+    public boolean removeFriend(UUID player, UUID friend) {
+        try {
+            db().updateDocument(player, FRIENDS, Updates.pull("friends", friend.toString()));
         } catch (Exception e) {
             Logger.error("Failed to save friends: ", e);
             return false;
@@ -307,7 +342,8 @@ public non-sealed class Database implements DatabaseSpec {
         try {
             db().setDocumentJson(UUID.randomUUID(), SNOOP_LOG, snoop.toJson());
         } catch (Exception e) {
-            Logger.error("Failed to log snoop: ", e);
+            // Logger#error sends a snoop itself, which would end up right back here
+            Logger.LOGGER.error("Failed to log snoop: ", e);
             return false;
         }
         return true;

@@ -19,6 +19,7 @@ import net.cytonic.cytosis.data.objects.BiMap;
 import net.cytonic.cytosis.data.objects.CytonicServer;
 import net.cytonic.cytosis.data.objects.PlayerData;
 import net.cytonic.cytosis.data.objects.PunishmentData;
+import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.managers.RankManager;
 import net.cytonic.protocol.impl.notify.PlayerChangeServerNotifyPacket;
 import net.cytonic.protocol.utils.NotifyHandler;
@@ -68,26 +69,30 @@ public class CytonicNetwork implements Bootstrappable {
         // the player has not played before
         cachedPlayerRanks.putIfAbsent(uuid, PlayerRank.DEFAULT);
 
-        CompletableFuture.supplyAsync(() -> gdb.loadPlayer(uuid))
-            .exceptionally(t -> {
-                if (!(t instanceof NoSuchElementException)) return null;
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                return gdb.loadPlayer(uuid);
+            } catch (NoSuchElementException e) {
                 return new PlayerEntry(new PlayerData(uuid, name), null, null);
-            })
-            .thenAcceptAsync(e -> {
-                cachedPlayerRanks.put(uuid, e.data().rank());
-                cytosisContext.getComponent(RedisDatabase.class)
-                    .addToGlobalHash("player_ranks", uuid.toString(), e.data().rank().name());
-                if (e.banData() != null && e.banData().active()) {
-                    bannedPlayers.put(uuid, e.banData());
-                } else {
-                    bannedPlayers.remove(uuid);
-                }
-                if (e.muteData() != null && e.muteData().active()) {
-                    mutedPlayers.put(uuid, e.muteData());
-                } else {
-                    mutedPlayers.remove(uuid);
-                }
-            });
+            }
+        }).thenAcceptAsync(e -> {
+            cachedPlayerRanks.put(uuid, e.data().rank());
+            cytosisContext.getComponent(RedisDatabase.class)
+                .addToGlobalHash("player_ranks", uuid.toString(), e.data().rank().name());
+            if (e.banData() != null && e.banData().isInEffect()) {
+                bannedPlayers.put(uuid, e.banData());
+            } else {
+                bannedPlayers.remove(uuid);
+            }
+            if (e.muteData() != null && e.muteData().isInEffect()) {
+                mutedPlayers.put(uuid, e.muteData());
+            } else {
+                mutedPlayers.remove(uuid);
+            }
+        }).exceptionally(throwable -> {
+            Logger.error("Failed to load the data of " + uuid, throwable);
+            return null;
+        });
     }
 
     /**

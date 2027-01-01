@@ -139,7 +139,8 @@ public class SnooperManager implements Bootstrappable {
      * @param message The message to send.
      */
     public void sendSnoop(SnooperChannel channel, Component message) {
-        Cytosis.get(Database.class).logSnoop(new Snoop(channel.channel(), channel.recipients(), Msg.toMini(message)));
+        Snoop snoop = new Snoop(channel.channel(), channel.recipients(), Msg.toMini(message));
+        Thread.startVirtualThread(() -> Cytosis.get(Database.class).logSnoop(snoop));
         new SnooperNotifyPacket.Packet(message).publish(channel.channel());
         Cytosis.get(MetricsManager.class).addToLongCounter(Metrics.SNOOPS_SENT, 1);
     }

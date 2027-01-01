@@ -32,16 +32,16 @@ public class PlayerRankUpdateNotifyListener implements NotifyListener<Packet> {
 
         CompletableFuture.supplyAsync(() -> Cytosis.get(Database.class).getRank(message.player()))
             .whenComplete((authoritativeRank, throwable) -> {
-                if (throwable != null) {
-                    Logger.error("Failed to validate rank update for " + message.player(), throwable);
-                    return;
-                }
+                if (throwable != null) return; // logged below
                 if (authoritativeRank != requestedRank) {
                     Logger.warn("Ignoring non-authoritative rank update for %s", message.player());
                     return;
                 }
 
                 applyRank(message, requestedRank);
+            }).exceptionally(throwable -> {
+                Logger.error("Failed to process a rank update for " + message.player(), throwable);
+                return null;
             });
     }
 

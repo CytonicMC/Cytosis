@@ -6,7 +6,7 @@ import net.minestom.server.event.EventDispatcher;
 
 import net.cytonic.cytosis.CytonicNetwork;
 import net.cytonic.cytosis.Cytosis;
-import net.cytonic.cytosis.data.RedisDatabase;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.events.network.PlayerJoinNetworkEvent;
 import net.cytonic.cytosis.events.network.PlayerLeaveNetworkEvent;
 import net.cytonic.cytosis.managers.FriendManager;
@@ -21,7 +21,7 @@ public class PlayerLoginLogoutNotifyListener {
     @NotifyHandler(subject = Subjects.PLAYER_JOIN)
     public static void onJoin(PlayerLoginLogoutNotifyPacket.Packet packet) {
         CompletableFuture.supplyAsync(
-                () -> Cytosis.get(RedisDatabase.class).globalHashContains("banned_players", packet.uuid().toString()))
+                () -> Cytosis.get(Database.class).isBanned(packet.uuid()))
             .thenAccept(aBoolean -> {
                 if (aBoolean) return;
                 EventDispatcher.call(new PlayerJoinNetworkEvent(packet.uuid(), packet.username()));
@@ -35,9 +35,10 @@ public class PlayerLoginLogoutNotifyListener {
     @NotifyHandler(subject = Subjects.PLAYER_LEAVE)
     public static void onLeave(PlayerLoginLogoutNotifyPacket.Packet packet) {
         CompletableFuture.supplyAsync(
-                () -> Cytosis.get(RedisDatabase.class).globalHashContains("banned_players", packet.uuid().toString()))
+                () -> Cytosis.get(Database.class).isBanned(packet.uuid()))
             .thenAccept(aBoolean -> {
-                if (aBoolean) return;
+                // players banned while online still have to be removed
+                if (aBoolean && !Cytosis.get(CytonicNetwork.class).isOnline(packet.uuid())) return;
                 EventDispatcher.call(new PlayerLeaveNetworkEvent(packet.uuid(), packet.username()));
                 Cytosis.get(CytonicNetwork.class).removePlayer(packet.username(), packet.uuid());
                 Cytosis.get(PreferenceManager.class).unloadPlayerPreferences(packet.uuid());

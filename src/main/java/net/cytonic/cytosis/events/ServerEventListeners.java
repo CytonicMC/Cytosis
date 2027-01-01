@@ -52,7 +52,6 @@ import net.cytonic.cytosis.managers.ChatManager;
 import net.cytonic.cytosis.managers.FriendManager;
 import net.cytonic.cytosis.managers.NpcManager;
 import net.cytonic.cytosis.managers.PlayerListManager;
-import net.cytonic.cytosis.managers.PreferenceManager;
 import net.cytonic.cytosis.managers.RankManager;
 import net.cytonic.cytosis.metrics.Metrics;
 import net.cytonic.cytosis.metrics.MetricsManager;
@@ -166,7 +165,6 @@ public final class ServerEventListeners {
 
         // load things as easily as possible
         Cytosis.get(FriendManager.class).loadFriends(player.getUuid());
-        Cytosis.get(PreferenceManager.class).loadPlayerPreferences(player.getUuid());
 
         if (Cytosis.getServer().shouldKickWithoutPolicyAgreement()) {
             if (!player.getPreference(Preferences.AGREED_TO_PRIVACY)) {
@@ -303,6 +301,10 @@ public final class ServerEventListeners {
                         channel.name().toLowerCase());
                     chatManager.setChannel(player.getUuid(), ChatChannel.ALL);
                 }
+            }).exceptionally(throwable -> {
+                Logger.error("Failed to send a message from " + player.getUuid(), throwable);
+                player.error("An error occurred whilst sending your message!");
+                return null;
             });
     }
 
