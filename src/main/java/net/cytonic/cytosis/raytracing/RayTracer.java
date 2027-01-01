@@ -12,6 +12,7 @@ import net.minestom.server.coordinate.Point;
 import net.minestom.server.coordinate.Pos;
 import net.minestom.server.coordinate.Vec;
 import net.minestom.server.entity.Entity;
+import net.minestom.server.instance.Chunk;
 import net.minestom.server.instance.Instance;
 import net.minestom.server.instance.block.Block;
 
@@ -66,6 +67,9 @@ public class RayTracer {
 
         while (ddaTracer.hasNext()) {
             DdaRayTracer.VoxelPosition voxel = ddaTracer.next();
+            Chunk chunk = instance.getChunk(Math.floorDiv(voxel.x, Chunk.CHUNK_SIZE_X),
+                Math.floorDiv(voxel.z, Chunk.CHUNK_SIZE_Z));
+            if (chunk == null || !chunk.isLoaded()) break; // nothing to hit past here
             Block block = instance.getBlock(voxel.x, voxel.y, voxel.z);
 
             if (shouldCheckBlock(block, ignoreFluids)) {
@@ -151,9 +155,9 @@ public class RayTracer {
         BoundingBox rayBox = new BoundingBox(RAY_BOX_SIZE, RAY_BOX_SIZE, RAY_BOX_SIZE);
         Point blockWorldPos = new Pos(voxel.x, voxel.y, voxel.z);
         SweepResult sweepResult = createEmptySweepResult();
-        Point rayEnd = origin.add(direction.mul(maxRange));
+        Vec ray = direction.mul(maxRange);
 
-        boolean hit = collisionShape.intersectBoxSwept(origin, rayEnd, blockWorldPos, rayBox, sweepResult);
+        boolean hit = collisionShape.intersectBoxSwept(origin, ray, blockWorldPos, rayBox, sweepResult);
         double resolution = getSweepResultResolution(sweepResult);
 
         if (hit && isValidResolution(resolution)) {
@@ -313,17 +317,17 @@ public class RayTracer {
 
             // Move to next voxel
             if (sideDistX < sideDistY && sideDistX < sideDistZ) {
+                totalDistance = sideDistX; // where the ray enters the next voxel
                 sideDistX += deltaDistX;
                 voxelX += stepX;
-                totalDistance = sideDistX;
             } else if (sideDistY < sideDistZ) {
+                totalDistance = sideDistY; // where the ray enters the next voxel
                 sideDistY += deltaDistY;
                 voxelY += stepY;
-                totalDistance = sideDistY;
             } else {
+                totalDistance = sideDistZ; // where the ray enters the next voxel
                 sideDistZ += deltaDistZ;
                 voxelZ += stepZ;
-                totalDistance = sideDistZ;
             }
 
             return current;

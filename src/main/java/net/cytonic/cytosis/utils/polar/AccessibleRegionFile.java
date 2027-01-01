@@ -17,6 +17,8 @@ import net.minestom.server.utils.validate.Check;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
+import net.cytonic.cytosis.logging.Logger;
+
 /**
  * THIS CODE HAS BEEN CREATED BY THE MINESTOM CONTRIBUTORS AND HAS BEEN MODIFIED FOR CYTOSIS. ALL CREDIT GOES TO THE
  * HARDING WORKING INDIVIDUALS THAT HAVE CONTRIBUTED TO MINESTOM. Implements a thread-safe reader and writer for
@@ -49,7 +51,12 @@ final class AccessibleRegionFile implements AutoCloseable {
     public AccessibleRegionFile(@NotNull Path path) throws IOException {
         this.file = new RandomAccessFile(path.toFile(), "rw");
 
-        readHeader();
+        try {
+            readHeader();
+        } catch (IOException | RuntimeException e) {
+            file.close();
+            throw e;
+        }
     }
 
     public static @NotNull String getFileName(int regionX, int regionZ) {
@@ -77,9 +84,14 @@ final class AccessibleRegionFile implements AutoCloseable {
         file.seek(0);
         for (int i = 0; i < MAX_ENTRY_COUNT; i++) {
             int location = locations[i] = file.readInt();
-            if (location != 0) {
-                markLocation(location, false);
+            if (location == 0) continue;
+            if (isInvalidLocation(location)) {
+                // only this chunk is corrupt, the rest of the region is still readable
+                Logger.warn("Ignoring a chunk with an invalid location in a region file (index %d)", i);
+                locations[i] = 0;
+                continue;
             }
+            markLocation(location, false);
         }
 
         // Read timestamps
@@ -88,11 +100,16 @@ final class AccessibleRegionFile implements AutoCloseable {
         }
     }
 
+    private boolean isInvalidLocation(int location) {
+        int sectorCount = location & 0xFF;
+        int sectorStart = location >> 8;
+        return sectorCount == 0 || sectorStart < 2 || (long) sectorStart + sectorCount > freeSectors.size();
+    }
+
     private void markLocation(int location, boolean free) {
         int sectorCount = location & 0xFF;
         int sectorStart = location >> 8;
-        Check.stateCondition(sectorCount == 0 || sectorStart < 2
-            || (long) sectorStart + sectorCount > freeSectors.size(), "Invalid sector count");
+        Check.stateCondition(isInvalidLocation(location), "Invalid sector count");
         for (int i = sectorStart; i < sectorStart + sectorCount; i++) {
             freeSectors.set(i, free);
         }

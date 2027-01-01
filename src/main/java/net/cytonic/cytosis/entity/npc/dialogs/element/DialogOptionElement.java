@@ -3,6 +3,7 @@ package net.cytonic.cytosis.entity.npc.dialogs.element;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
@@ -41,6 +42,8 @@ public record DialogOptionElement<P extends CytosisPlayer>(
             return;
         }
 
+        // the dialog's own tracking is reset once an option is picked, so these options share this instead
+        AtomicBoolean picked = new AtomicBoolean();
         player.sendMessage(Component.empty());
         for (DialogOptionElement<P> option : options) {
             Component clickable =
@@ -48,11 +51,10 @@ public record DialogOptionElement<P extends CytosisPlayer>(
                     .append(option.text().color(NamedTextColor.YELLOW))
                     .append(Msg.mm("]"))
                     .clickEvent(ClickEvent.callback(_ -> {
-                            if (dialog.isOptionGroupUsed(index)) {
+                            if (!picked.compareAndSet(false, true)) {
                                 return;
                             }
 
-                            dialog.markOptionGroupUsed(index);
                             dialog.clearElements();
                             option.callback().accept(player, dialog);
                         },

@@ -28,6 +28,7 @@ import net.minestom.server.network.packet.server.play.TeamsPacket.NameTagVisibil
 import net.minestom.server.network.packet.server.play.TeamsPacket.Settings;
 import net.minestom.server.timer.TaskSchedule;
 import org.jetbrains.annotations.ApiStatus.OverrideOnly;
+import org.jetbrains.annotations.Nullable;
 
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.data.objects.ExpiringMap;
@@ -90,11 +91,7 @@ public abstract class NPC {
     }
 
     public void remove() {
-        viewers.forEach((uuid, data) ->
-            Cytosis.getPlayer(uuid).ifPresent(player -> {
-                player.sendPacket(new DestroyEntitiesPacket(List.of(data.entity().getEntityId())));
-                PlayerHolograms.removeHologram(data.hologram());
-            }));
+        viewers.forEach((uuid, data) -> despawn(Cytosis.getPlayer(uuid).orElse(null), data));
         viewers.clear();
         Cytosis.get(NpcManager.class).removeNPC(this);
     }
@@ -102,7 +99,7 @@ public abstract class NPC {
     public void updateForPlayer(CytosisPlayer player) {
         Pos npcPos = config.position(player);
         double distanceSquared = player.getPosition().distanceSquared(npcPos);
-        boolean inRange = distanceSquared <= SPAWN_DISTANCE_SQUARED;
+        boolean inRange = player.getInstance() == config.instance() && distanceSquared <= SPAWN_DISTANCE_SQUARED;
 
         ViewerData data = viewers.get(player.getUuid());
 
@@ -149,8 +146,7 @@ public abstract class NPC {
         PlayerHolograms.Hologram hologram = data.hologram();
 
         if (!inRange) {
-            player.sendPacket(new DestroyEntitiesPacket(List.of(entity.getEntityId())));
-            PlayerHolograms.removeHologram(hologram);
+            despawn(player, data);
             viewers.remove(player.getUuid());
             return;
         }
@@ -171,12 +167,22 @@ public abstract class NPC {
         }
     }
 
+    /**
+     * Every viewer has an entity of their own in the instance, so it has to be removed along with what they see.
+     */
+    private void despawn(@Nullable CytosisPlayer viewer, ViewerData data) {
+        if (viewer != null) {
+            viewer.sendPacket(new DestroyEntitiesPacket(List.of(data.entity().getEntityId())));
+        }
+        data.entity().remove();
+        PlayerHolograms.removeHologram(data.hologram());
+    }
+
     public void removePlayer(CytosisPlayer player) {
         activeDialogs.remove(player.getUuid());
         ViewerData data = viewers.remove(player.getUuid());
         if (data != null) {
-            player.sendPacket(new DestroyEntitiesPacket(List.of(data.entity().getEntityId())));
-            PlayerHolograms.removeHologram(data.hologram());
+            despawn(player, data);
         }
     }
 

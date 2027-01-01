@@ -63,7 +63,10 @@ public class EntityAnvilLoader extends AnvilLoader {
                     // read the entities namespace id from the binarytag
                     String id = binaryTag.getString("id");
                     EntityType entityType = EntityType.fromKey(id);
-                    if (entityType == null) throw new RuntimeException("Unknown entity type from id " + id);
+                    if (entityType == null) {
+                        Logger.warn("Unknown entity type: " + id + " - skipping entity");
+                        return;
+                    }
 
                     Entity entity = new Entity(entityType);
 

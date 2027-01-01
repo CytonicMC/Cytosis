@@ -57,7 +57,7 @@ public class BezierCurveEffect extends KeyframedEffect {
         List<Pos> points = sampleArc(resolution, precision, ctrl);
         List<Keyframe<?>> keyframes = new ArrayList<>();
         for (int i = 0; i < points.size(); i++) {
-            if (i == 0 || i == points.size() - 1) {
+            if (i == 0) {
                 continue; // don't compute bridge
             }
             keyframes.add(new Keyframe<>(bridge.render(supplier, points.get(i - 1), points.get(i))));
