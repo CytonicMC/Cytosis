@@ -8,7 +8,7 @@ import net.hollowcube.polar.PolarLoader;
 import net.hollowcube.polar.PolarWorld;
 import net.kyori.adventure.key.Key;
 import net.minestom.server.command.builder.arguments.ArgumentWord;
-import net.minestom.server.command.builder.arguments.minecraft.ArgumentResourceLocation;
+import net.minestom.server.command.builder.arguments.minecraft.ArgumentKey;
 
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.commands.utils.CommandUtils;
@@ -30,7 +30,7 @@ class PolarCommand extends CytosisCommand {
             Msg.whoops("Usage: /importworld polar <path/to/polar/world> <key>")));
 
         ArgumentWord path = new ArgumentWord("path");
-        ArgumentResourceLocation keyArgument = new ArgumentResourceLocation("key");
+        ArgumentKey keyArgument = new ArgumentKey("key");
 
         addSyntax((sender, context) -> {
             if (!(sender instanceof CytosisPlayer player)) return;

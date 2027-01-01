@@ -41,7 +41,7 @@ public class ArgumentPlayer extends Argument<CytosisPlayer> {
 
     @Override
     public @NotNull ArgumentParserType parser() {
-        return ArgumentParserType.STRING;
+        return ArgumentParserType.WORD;
     }
 
     @Override

@@ -8,7 +8,7 @@ import net.hollowcube.polar.AnvilPolar;
 import net.hollowcube.polar.PolarWorld;
 import net.kyori.adventure.key.Key;
 import net.minestom.server.command.builder.arguments.ArgumentWord;
-import net.minestom.server.command.builder.arguments.minecraft.ArgumentResourceLocation;
+import net.minestom.server.command.builder.arguments.minecraft.ArgumentKey;
 
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.commands.utils.CommandUtils;
@@ -30,7 +30,7 @@ class AnvilCommand extends CytosisCommand {
             Msg.whoops("Usage: /importworld anvil \"<path/to/world/folder>\" <key>")));
 
         ArgumentWord path = new ArgumentWord("path");
-        ArgumentResourceLocation keyArgument = new ArgumentResourceLocation("key");
+        ArgumentKey keyArgument = new ArgumentKey("key");
         addSyntax((sender, context) -> {
             if (!(sender instanceof CytosisPlayer player)) return;
             Path readPath = Path.of(context.get(path));

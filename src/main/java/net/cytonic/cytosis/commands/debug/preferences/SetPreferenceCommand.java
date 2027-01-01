@@ -5,7 +5,7 @@ import java.util.UUID;
 import net.kyori.adventure.key.Key;
 import net.minestom.server.command.builder.arguments.ArgumentStringArray;
 import net.minestom.server.command.builder.arguments.ArgumentType;
-import net.minestom.server.command.builder.arguments.minecraft.ArgumentResourceLocation;
+import net.minestom.server.command.builder.arguments.minecraft.ArgumentKey;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 
 import net.cytonic.cytosis.Cytosis;
@@ -22,7 +22,7 @@ class SetPreferenceCommand extends CytosisCommand {
     SetPreferenceCommand() {
         super("set");
         PreferenceManager pm = Cytosis.get(PreferenceManager.class);
-        ArgumentResourceLocation nodeArg = ArgumentType.ResourceLocation("node");
+        ArgumentKey nodeArg = ArgumentType.Key("node");
         nodeArg.setSuggestionCallback((_, _, suggestion) -> {
             for (Key preference : pm.getPreferenceRegistry().keys()) {
                 suggestion.addEntry(new SuggestionEntry(preference.asString()));
