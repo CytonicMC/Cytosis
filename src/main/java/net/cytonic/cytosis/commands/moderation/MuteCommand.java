@@ -79,12 +79,12 @@ public class MuteCommand extends CytosisCommand {
 
     private void mutePlayer(CytosisPlayer actor, String target, String reason, Instant duration) {
         CytonicNetwork network = Cytosis.get(CytonicNetwork.class);
-        if (!network.getLifetimePlayers().containsValue(target)) {
+        UUID uuid = Players.resolveUuid(target);
+        if (uuid == null || !network.getLifetimePlayers().containsKey(uuid)) {
             actor.whoops("The player %s doesn't exist!", target);
             return;
         }
         Database db = Cytosis.get(Database.class);
-        UUID uuid = network.getLifetimeFlattened().getByValue(target.toLowerCase());
 
         PunishmentData data = new PunishmentData(ModerationIds.newMuteId(), reason, actor.getUuid(), duration);
         CompletableFuture.supplyAsync(() -> {
@@ -96,7 +96,7 @@ public class MuteCommand extends CytosisCommand {
             return db.mute(uuid, data);
         }).thenAcceptAsync(aBoolean -> {
             if (aBoolean) {
-                Component snoop = actor.formattedName().append(Msg.grey(" muted "))
+                Component snoop = actor.trueFormattedName().append(Msg.grey(" muted "))
                     .append(SnoopUtils.toTarget(uuid))
                     .append(Msg.grey(" " + DurationParser.describePunishment(duration) + "."));
 

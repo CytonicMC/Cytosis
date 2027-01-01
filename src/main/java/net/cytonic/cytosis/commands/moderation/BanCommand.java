@@ -115,7 +115,7 @@ public class BanCommand extends CytosisCommand {
 
     private void sendBanSnoop(CytosisPlayer actor, UUID uuid, String reason, Instant dur) {
         String durationText = DurationParser.describePunishment(dur);
-        Component snoop = actor.formattedName().append(Msg.grey(" banned ")).append(SnoopUtils.toTarget(uuid))
+        Component snoop = actor.trueFormattedName().append(Msg.grey(" banned ")).append(SnoopUtils.toTarget(uuid))
             .append(Msg.grey(" %s with the reason %s", durationText, reason));
 
         Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_BAN, Msg.snoop(snoop));

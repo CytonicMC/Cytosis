@@ -1,5 +1,6 @@
 package net.cytonic.cytosis.utils;
 
+import java.time.DateTimeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.regex.Matcher;
@@ -36,7 +37,11 @@ public final class DurationParser {
         if (duration == null) {
             return null;
         }
-        return Instant.now().plus(duration);
+        try {
+            return Instant.now().plus(duration);
+        } catch (DateTimeException | ArithmeticException e) {
+            throw new IllegalArgumentException("Duration is too long: " + input, e);
+        }
     }
 
     /**

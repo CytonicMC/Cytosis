@@ -16,7 +16,6 @@ import net.cytonic.cytosis.commands.utils.CytosisCommand;
 import net.cytonic.cytosis.config.Snoops;
 import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.enums.PlayerRank;
-import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.managers.SnooperManager;
 import net.cytonic.cytosis.player.CytosisPlayer;
 import net.cytonic.cytosis.utils.Msg;
@@ -62,18 +61,15 @@ public class RankCommand extends CytosisCommand {
 
             Database db = Cytosis.get(Database.class);
 
-            Component snoop = player.formattedName().append(
+            Component snoop = player.trueFormattedName().append(
                 Msg.grey(" updated %s's rank to %s.", Players.trueMiniName(target), Msg.toMini(newRank.getPrefix())));
 
             CompletableFuture.supplyAsync(() -> {
-                Logger.debug("before");
                 PlayerRank oldrank = db.getRank(target);
-                Logger.debug("After");
-                if (!PlayerRank.canChangeRank(player.getRank(), oldrank, newRank)) {
+                if (!PlayerRank.canChangeRank(player.getTrueRank(), oldrank, newRank)) {
                     sender.sendMessage(Msg.whoops("You cannot change %s's rank!", Players.trueMiniName(target)));
                     return false;
                 }
-                Logger.debug("Set rank");
                 return db.setRank(target, newRank);
             }).thenAccept(aBoolean -> {
                 if (aBoolean) {
@@ -81,7 +77,7 @@ public class RankCommand extends CytosisCommand {
                     String usr = Cytosis.get(CytonicNetwork.class).getLifetimePlayers().getByKey(target);
 
                     Cytosis.get(SnooperManager.class).sendSnoop(Snoops.CHANGE_RANK, Msg.snoop(snoop));
-                    player.success("%'s rank was successfully updated.", usr);
+                    player.success("%s's rank was successfully updated.", usr);
                 } else {
                     player.error("Failed to update %s's rank.", Players.trueMiniName(target));
                 }

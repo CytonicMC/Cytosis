@@ -33,7 +33,7 @@ public class ClearchatCommand extends CytosisCommand {
                         }
                     }
                 }
-                Component snoop = player.formattedName()
+                Component snoop = player.trueFormattedName()
                     .append(Msg.mm("<gray> cleared the chat in server " + Cytosis.CONTEXT.SERVER_ID + "."));
                 Cytosis.get(SnooperManager.class)
                     .sendSnoop(Snoops.CHAT_CLEAR, Msg.snoop(snoop));

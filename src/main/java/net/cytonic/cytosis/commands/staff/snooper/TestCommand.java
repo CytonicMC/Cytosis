@@ -37,7 +37,7 @@ class TestCommand extends CytosisCommand {
             }
 
             String rawMessage = ctx.getRaw(message);
-            Component component = Msg.mm("<reset>" + rawMessage).appendNewline()
+            Component component = Msg.mm("<reset>%s", rawMessage).appendNewline()
                 .append(Msg.mm("<reset><dark_gray><i>Sent by " + player.getUsername() + " via /snooper test"));
             snooperManager.sendSnoop(realChannel, Msg.snoop(component));
             player.success("Sent snoop!");

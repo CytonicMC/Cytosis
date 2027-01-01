@@ -23,7 +23,7 @@ public class PartyChatCommand extends CytosisCommand {
         addSyntax((sender, context) -> {
             if (!(sender instanceof final CytosisPlayer player)) return;
             String message = String.join(" ", context.get(arg));
-            cm.sendMessage(message, ChatChannel.PARTY, player);
+            cm.sendMessageIfNotMuted(message, ChatChannel.PARTY, player);
         }, arg);
     }
 }

@@ -113,24 +113,21 @@ public class ChatManager implements Bootstrappable {
             handlePrivateMessage(originalMessage, player, null);
             return;
         }
-        String msg = translateEmojis(originalMessage, player.getTrueRank());
-
         if (!player.canSendToChannel(channel)) {
             player.whoops("You cannot currently send messages on the <gold>%s</gold> channel.", channel.name());
             return;
         }
-        String color = player.getTrueRank().getChatColor();
-        msg = color + ": " + msg;
+        Component content = renderMessage(originalMessage, player.getTrueRank());
 
-        logMessage(null, player.getUuid(), msg, channel);
+        logMessage(null, player.getUuid(), originalMessage, channel);
 
         Component message = Component.text("");
 
         Component chan = channel.getPrefix();
         if (channel.isShouldDeanonymize()) {
-            message = message.append(chan).append(player.trueFormattedName()).append(Msg.mm(msg));
+            message = message.append(chan).append(player.trueFormattedName()).append(content);
         } else {
-            message = message.append(chan).append(player.formattedName()).append(Msg.mm(msg));
+            message = message.append(chan).append(player.formattedName()).append(content);
         }
 
         Set<UUID> recipients = null;
@@ -143,15 +140,30 @@ public class ChatManager implements Bootstrappable {
     }
 
     public void handlePrivateMessage(String message, CytosisPlayer player, @Nullable UUID recipientId) {
+        runIfNotMuted(player, () -> sendPrivateMessage(message, player, recipientId));
+    }
+
+    /**
+     * Sends a message on behalf of a player, unless they are muted. The mute is looked up asynchronously.
+     *
+     * @param message The original content of the message
+     * @param channel The channel to send the message to
+     * @param player  The player who sent the message
+     */
+    public void sendMessageIfNotMuted(String message, ChatChannel channel, CytosisPlayer player) {
+        runIfNotMuted(player, () -> sendMessage(message, channel, player));
+    }
+
+    private void runIfNotMuted(CytosisPlayer player, Runnable action) {
         CompletableFuture.runAsync(() -> {
             Database db = Cytosis.get(Database.class);
             if (db.isMuted(player.getUuid())) {
                 player.sendMessage(Msg.formatMuteMessage(db.loadPlayer(player.getUuid()).muteData()));
                 return;
             }
-            sendPrivateMessage(message, player, recipientId);
+            action.run();
         }).exceptionally(throwable -> {
-            Logger.error("Failed to send a private message from " + player.getUuid(), throwable);
+            Logger.error("Failed to send a message from " + player.getUuid(), throwable);
             player.error("An error occurred whilst sending your message!");
             return null;
         });
@@ -201,9 +213,16 @@ public class ChatManager implements Bootstrappable {
     }
 
     /**
+     * Renders a chat message in the color of the rank, including the colon separating it from the player's name.
+     */
+    public static Component renderMessage(String message, PlayerRank rank) {
+        return Msg.mm("%s: ", rank.getChatColor()).append(renderPlainMessage(message, rank));
+    }
+
+    /**
      * Renders player input literally, only translating emojis. Player text is never parsed as MiniMessage.
      */
-    static Component renderPlainMessage(String message, PlayerRank rank) {
+    public static Component renderPlainMessage(String message, PlayerRank rank) {
         if (!rank.isHigherOrEqualTo(PlayerRank.SYNAPSE)) return Component.text(message);
 
         TextComponent.Builder result = Component.text();

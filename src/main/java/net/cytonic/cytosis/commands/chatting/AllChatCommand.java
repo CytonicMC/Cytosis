@@ -31,7 +31,7 @@ public class AllChatCommand extends CytosisCommand {
 
             final String message = String.join(" ", context.get(chatMessage));
 
-            Cytosis.get(ChatManager.class).sendMessage(message, ChatChannel.ALL, player);
+            Cytosis.get(ChatManager.class).sendMessageIfNotMuted(message, ChatChannel.ALL, player);
         }, chatMessage);
     }
 }

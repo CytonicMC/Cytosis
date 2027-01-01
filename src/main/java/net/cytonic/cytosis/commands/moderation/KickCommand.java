@@ -41,7 +41,7 @@ public class KickCommand extends CytosisCommand {
             final String reason = String.join(" ", context.get(reasonArg));
 
             UUID uuid = Players.resolveUuid(player);
-            if (uuid == null) {
+            if (uuid == null || !Cytosis.get(CytonicNetwork.class).isOnline(uuid)) {
                 actor.whoops("The player '%s' either doesn't exist or is not online!", player);
                 return;
             }
@@ -57,7 +57,7 @@ public class KickCommand extends CytosisCommand {
                 return;
             }
 
-            Component snoop = actor.formattedName().append(Msg.grey(" kicked "))
+            Component snoop = actor.trueFormattedName().append(Msg.grey(" kicked "))
                 .append(SnoopUtils.toTarget(uuid))
                 .append(Msg.grey(" for "))
                 .append(Component.text(reason, NamedTextColor.YELLOW))
@@ -67,6 +67,7 @@ public class KickCommand extends CytosisCommand {
             new PlayerKickNotifyPacket.Packet(uuid, KickReason.COMMAND,
                 Msg.red("\nYou have been kicked. \n<aqua>Reason: ")
                     .append(Component.text(reason, NamedTextColor.AQUA))).publish();
+            actor.success("Kicked %s.", Players.trueMiniName(uuid));
 
         }, CommandUtils.NETWORK_PLAYERS, reasonArg);
     }
