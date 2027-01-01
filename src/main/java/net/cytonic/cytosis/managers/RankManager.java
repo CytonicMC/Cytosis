@@ -2,6 +2,7 @@ package net.cytonic.cytosis.managers;
 
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 import lombok.NoArgsConstructor;
@@ -18,7 +19,8 @@ import net.cytonic.cytosis.CytonicNetwork;
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
 import net.cytonic.cytosis.commands.utils.CommandHandler;
-import net.cytonic.cytosis.data.GlobalDatabase;
+
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.RedisDatabase;
 import net.cytonic.cytosis.data.enums.PlayerRank;
 import net.cytonic.cytosis.data.objects.ExpiringMap;
@@ -29,13 +31,13 @@ import net.cytonic.cytosis.player.CytosisPlayer;
  * A class that manages player ranks
  */
 @NoArgsConstructor
-@CytosisComponent(dependsOn = {RedisDatabase.class, GlobalDatabase.class})
+@CytosisComponent(dependsOn = {RedisDatabase.class, Database.class})
 public class RankManager implements Bootstrappable {
 
     private final ConcurrentHashMap<UUID, PlayerRank> rankMap = new ExpiringMap<>();
     private final ConcurrentHashMap<PlayerRank, Team> teamMap = new ConcurrentHashMap<>();
     private RedisDatabase redis;
-    private GlobalDatabase gdb;
+    private Database db;
 
     /**
      * Creates the teams for cosmetic ranks
@@ -43,7 +45,7 @@ public class RankManager implements Bootstrappable {
     @Override
     public void init() {
         this.redis = Cytosis.get(RedisDatabase.class);
-        this.gdb = Cytosis.get(GlobalDatabase.class);
+        this.db = Cytosis.get(Database.class);
         for (PlayerRank value : PlayerRank.values()) {
             Team team = new TeamBuilder(value.ordinal() + value.name(), MinecraftServer.getTeamManager()).collisionRule(
                     TeamsPacket.CollisionRule.NEVER)
@@ -62,24 +64,20 @@ public class RankManager implements Bootstrappable {
             rank = PlayerRank.valueOf(cachedRank);
         } else {
             // we need to load it for next time!
-            gdb.getPlayerRank(uuid).thenAccept(playerRank -> {
+            CompletableFuture.supplyAsync(() -> db.getRank(uuid))
+                .thenAccept(playerRank -> {
                 rankMap.put(uuid, playerRank);
                 Cytosis.get(CytonicNetwork.class).updateCachedPlayerRank(uuid, playerRank);
-                redis
-                    .addToGlobalHash("player_ranks", uuid.toString(), playerRank.name());
+                    redis.addToGlobalHash("player_ranks", uuid.toString(), playerRank.name());
             });
         }
         rankMap.put(uuid, rank);
     }
 
-    /**
-     * Adds a player to the rank manager
-     *
-     * @param player the player
-     */
     public void addPlayer(CytosisPlayer player) {
         // cache the rank
-        gdb.getPlayerRank(player.getUuid()).whenComplete((playerRank, throwable) -> {
+        CompletableFuture.supplyAsync(() -> db.getRank(player.getUuid()))
+            .whenComplete((playerRank, throwable) -> {
             if (throwable != null) {
                 Logger.error("An error occured whilst fetching " + player.getUsername() + "'s rank!", throwable);
                 return;
@@ -97,12 +95,6 @@ public class RankManager implements Bootstrappable {
         });
     }
 
-    /**
-     * Changes a players rank
-     *
-     * @param player the player
-     * @param rank   the rank
-     */
     public void changeRank(CytosisPlayer player, PlayerRank rank) {
         if (!rankMap.containsKey(player.getUuid())) {
             throw new IllegalStateException(
@@ -114,27 +106,17 @@ public class RankManager implements Bootstrappable {
         setupCosmetics(player, rank);
         Cytosis.get(CytonicNetwork.class).updateCachedPlayerRank(player.getUuid(), rank);
         player.refreshCommands();
-        Thread.ofVirtual().start(() -> redis
-            .addToGlobalHash("player_ranks", player.getUuid().toString(), rank.name()));
+        Thread.startVirtualThread(() -> {
+            redis.addToGlobalHash("player_ranks", player.getUuid().toString(), rank.name());
+            db.setRank(player.getUuid(), rank);
+        });
     }
 
-    /**
-     * Simply changes a player's rank without sending any packets or doing any other checks. -- The set value isn't
-     * persisted
-     *
-     * @param player The UUID of the player to change the rank of
-     * @param rank   the new rank
-     */
+
     public void changeRankSilently(UUID player, PlayerRank rank) {
         rankMap.put(player, rank);
     }
 
-    /**
-     * Sets up the cosmetics. (Team, tab list, etc.)
-     *
-     * @param player The player
-     * @param rank   The rank
-     */
     public void setupCosmetics(CytosisPlayer player, PlayerRank rank) {
         teamMap.get(rank).addMember(player.getUsername());
         player.set(DataComponents.CUSTOM_NAME, rank.getPrefix().append(player.getName()));
@@ -144,21 +126,12 @@ public class RankManager implements Bootstrappable {
         }
     }
 
-    /**
-     * Loads this player's rank from the redis cache
-     *
-     * @param player the player whose rank to load
-     */
+
     public void loadPlayer(UUID player) {
-        Thread.ofVirtual().start(() -> loadPlayerNow(player));
+        Thread.startVirtualThread(() -> loadPlayerNow(player));
     }
 
-    /**
-     * Gets a player's rank
-     *
-     * @param uuid The uuid of the player
-     * @return the player's Rank, if it exists
-     */
+
     public Optional<PlayerRank> getPlayerRank(UUID uuid) {
         return Optional.ofNullable(rankMap.get(uuid));
     }

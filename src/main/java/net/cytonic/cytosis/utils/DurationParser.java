@@ -198,4 +198,14 @@ public final class DurationParser {
 
         return builder.toString();
     }
+
+    /**
+     * Describes how long a punishment lasts, for use in a sentence.
+     *
+     * @param expiry when the punishment ends, or null if it is permanent
+     * @return "permanently", or "for" followed by the full duration
+     */
+    public static String describePunishment(@Nullable Instant expiry) {
+        return expiry == null ? "permanently" : "for " + unparseFull(expiry);
+    }
 }

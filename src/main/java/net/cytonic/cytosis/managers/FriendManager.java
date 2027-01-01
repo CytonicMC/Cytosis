@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
 import lombok.NoArgsConstructor;
@@ -13,8 +14,7 @@ import net.cytonic.cytosis.Bootstrappable;
 import net.cytonic.cytosis.CytonicNetwork;
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
-import net.cytonic.cytosis.data.EnvironmentDatabase;
-import net.cytonic.cytosis.data.GlobalDatabase;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.objects.ExpiringMap;
 import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.messaging.NatsManager;
@@ -27,31 +27,24 @@ import net.cytonic.cytosis.utils.Players;
  * A class to manage friends
  */
 @NoArgsConstructor
-@CytosisComponent(dependsOn = {PreferenceManager.class, NatsManager.class, EnvironmentDatabase.class,
+@CytosisComponent(dependsOn = {PreferenceManager.class, NatsManager.class, Database.class,
     CytonicNetwork.class}, priority = 10)
 public class FriendManager implements Bootstrappable {
 
     private final Map<UUID, Set<UUID>> friends = new ExpiringMap<>();
     private CytonicNetwork network;
-    private GlobalDatabase db;
+    private Database db;
 
-    /**
-     * Initializes the friends table and loads the online players friends
-     */
+
     @Override
     public void init() {
         this.network = Cytosis.get(CytonicNetwork.class);
-        this.db = Cytosis.get(GlobalDatabase.class);
+        this.db = Cytosis.get(Database.class);
     }
 
-    /**
-     * Loads a player's friends into memory
-     *
-     * @param uuid The player
-     */
-    public void loadFriends(UUID uuid) {
 
-        db.loadFriends(uuid)
+    public void loadFriends(UUID uuid) {
+        CompletableFuture.supplyAsync(() -> db.loadFriends(uuid))
             .thenAccept(uuids -> friends.put(uuid, new HashSet<>(uuids)))
             .exceptionally(throwable -> {
                 Logger.error("Failed to load friends!", throwable);
@@ -67,12 +60,7 @@ public class FriendManager implements Bootstrappable {
         friendList.add(uuid);
     }
 
-    /**
-     * Adds a player as a friend
-     *
-     * @param uuid   The player
-     * @param friend The friend
-     */
+
     public void addFriend(UUID uuid, UUID friend) {
         if (uuid.equals(friend)) {
             return; // you can't do that!
@@ -84,19 +72,13 @@ public class FriendManager implements Bootstrappable {
         Set<UUID> list = friends.computeIfAbsent(uuid, _ -> ConcurrentHashMap.newKeySet());
         list.add(friend);
 
-        db.updateFriends(uuid, list);
+        Thread.startVirtualThread(() -> db.updateFriends(uuid, list));
 
         if (recursive) { // add the other player to their friends' list
             addFriendRecursive(friend, uuid, false);
         }
     }
 
-    /**
-     * Removes a player as a friend
-     *
-     * @param uuid   The player
-     * @param friend The friend
-     */
     public void removeFriend(UUID uuid, UUID friend) {
         if (uuid.equals(friend)) return;
         removeFriendRecursive(uuid, friend, true);
@@ -107,18 +89,13 @@ public class FriendManager implements Bootstrappable {
         Set<UUID> list = friends.computeIfAbsent(uuid, _ -> ConcurrentHashMap.newKeySet());
         list.remove(friend);
 
-        db.updateFriends(uuid, list);
+        Thread.startVirtualThread(() -> db.updateFriends(uuid, list));
 
         if (recursive) {
             removeFriendRecursive(friend, uuid, false);
         }
     }
 
-    /**
-     * Sends the player their list of friends
-     *
-     * @param player the player
-     */
     public void listFriends(CytosisPlayer player) {
         if (getFriends(player.getUuid()).isEmpty()) {
             player.whoops("You have no friends :(");
@@ -136,21 +113,11 @@ public class FriendManager implements Bootstrappable {
         }
     }
 
-    /**
-     * Gets a player's friends
-     *
-     * @param uuid The player
-     * @return the set of UUIDs of the player friends
-     */
+
     public Set<UUID> getFriends(UUID uuid) {
         return friends.getOrDefault(uuid, ConcurrentHashMap.newKeySet());
     }
 
-    /**
-     * Sends the logout message for the player
-     *
-     * @param uuid the player who logged out
-     */
     public void sendLogoutMessage(UUID uuid) {
         Component msg = Msg.darkAqua("Friend » %s <gray>left.", Players.trueMiniName(uuid));
         Cytosis.getOnlinePlayers().forEach(player -> {
@@ -160,11 +127,6 @@ public class FriendManager implements Bootstrappable {
         });
     }
 
-    /**
-     * Sends the login message for the player
-     *
-     * @param uuid the player who logged in
-     */
     public void sendLoginMessage(UUID uuid) {
         Component msg = Msg.darkAqua("Friend » %s <gray>joined.", Players.trueMiniName(uuid));
         Cytosis.getOnlinePlayers().forEach(player -> {

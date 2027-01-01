@@ -15,7 +15,7 @@ import net.cytonic.cytosis.Bootstrappable;
 import net.cytonic.cytosis.CytonicNetwork;
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
-import net.cytonic.cytosis.data.GlobalDatabase;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.enums.PlayerRank;
 import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.messaging.NatsManager;
@@ -419,7 +419,9 @@ public class PartyManager implements Bootstrappable {
                 partyId.toString());
             return;
         }
-        Cytosis.get(GlobalDatabase.class).getPlayerRank(sender).whenComplete((senderRank, throwable) -> {
+        CompletableFuture<PlayerRank> rankLookup = CompletableFuture.supplyAsync(
+            () -> Cytosis.get(Database.class).getRank(sender));
+        rankLookup.whenComplete((senderRank, throwable) -> {
             if (throwable != null) {
                 Logger.error("Failed to validate party yoink from " + sender, throwable);
                 return;

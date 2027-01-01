@@ -1,16 +1,16 @@
 import com.github.vlsi.jandex.JandexTask
 
 plugins {
-    id("io.freefair.lombok") version "9.8.2"
+    id("io.freefair.lombok") version "9.8.3"
     `maven-publish`
     `java-library`
     java
     id("com.github.vlsi.jandex") version "3.0.2"
-    id("org.graalvm.buildtools.native") version "1.1.16"
+    id("org.graalvm.buildtools.native") version "1.1.20"
 }
 
 group = "net.cytonic"
-version = "1.3.4-SNAPSHOT"
+version = "1.3.5-SNAPSHOT"
 
 repositories {
     mavenCentral()

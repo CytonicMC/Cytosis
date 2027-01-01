@@ -2,34 +2,30 @@ metadata.format.version = "1.1"
 
 [versions]
 adventure = "5.2.0"
-classgraph = "4.8.199"
-graalvm = "25.4.4.1.1"
-gson = "2.14.0"
+classgraph = "6.0.3"
+graalvm = "25.6.5.1"
+gson = "2.15.0"
 guava = "33.7.2-jre"
-jedis = "8.0.2"
-jnats = "2.26.4"
-logback = "1.6.5"
+jedis = "8.1.0"
+jnats = "2.27.0"
+logback = "1.6.8"
 minestompvp = "2026.05.30-26.1.1"
-postgresql = "42.7.14"
 okhttp = "5.5.1"
-opentelemetry = "1.67.0"
-polar = "1.16.1"
+opentelemetry = "1.68.0"
+polar = "1.17.1"
 invui = "0.1.0-SNAPSHOT"
 anvilInput = "0.1.0-SNAPSHOT"
 reflections = "0.10.2"
 lombokwarningfix = "4.0.5"
 fastutil = "8.5.19"
-hikaricp = "7.1.0"
 joml = "1.10.8"
-bouncycastle = "1.86"
-ebean = "19.6.0"
-ebean-migrations = "14.4.0"
-jandex = "3.6.0"
-minio = "9.0.3"
-entrypoint = "0.0.4"
+bouncycastle = "1.87"
+jandex = "3.6.1"
+minio = "9.0.4"
+entrypoint = "0.0.5"
 codecutils = "0.0.4"
-mongo = "5.13.0"
-minestomevents = "0.0.3"
+mongo = "5.16.0"
+minestomevents = "0.0.4"
 codec = "0.0.3"
 blossom = "2.2.0"
 indragit = "4.1.0"
@@ -45,7 +41,6 @@ invui = { module = "net.cytonic:minestomInventoryFramework", version.ref = "invu
 anvilInput = { module = "net.cytonic:minestomAnvilInput", version.ref = "anvilInput" }
 minimessage = { module = "net.kyori:adventure-text-minimessage", version.ref = "adventure" }
 adventure-serializer-gson = { module = "net.kyori:adventure-text-serializer-gson", version.ref = "adventure" }
-postgresql = { module = "org.postgresql:postgresql", version.ref = "postgresql" }
 reflections = { module = "org.reflections:reflections", version.ref = "reflections" }
 logback = { module = "ch.qos.logback:logback-classic", version.ref = "logback" }
 jnats = { module = "io.nats:jnats", version.ref = "jnats" }
@@ -54,13 +49,8 @@ opentelemetry-api = { module = "io.opentelemetry:opentelemetry-api", version.ref
 opentelemetry-sdk = { module = "io.opentelemetry:opentelemetry-sdk", version.ref = "opentelemetry" }
 opentelemetry-exporter-otlp = { module = "io.opentelemetry:opentelemetry-exporter-otlp", version.ref = "opentelemetry" }
 fastutil = { module = "it.unimi.dsi:fastutil", version.ref = "fastutil" }
-hikaricp = { module = "com.zaxxer:HikariCP", version.ref = "hikaricp" }
 joml = { module = "org.joml:joml", version.ref = "joml" }
 bouncycastle = { module = "org.bouncycastle:bcprov-jdk18on", version.ref = "bouncycastle" }
-ebean = { module = "io.ebean:ebean-postgres", version.ref = "ebean" }
-ebean-ddl = { module = "io.ebean:ebean-ddl-generator", version.ref = "ebean" }
-ebean-query = { module = "io.ebean:querybean-generator", version.ref = "ebean" }
-ebean-migrations = { module = "io.ebean:ebean-migration", version.ref = "ebean-migrations" }
 jandex = { module = "io.smallrye:jandex", version.ref = "jandex" }
 minio = { module = "io.minio:minio", version.ref = "minio" }
 entrypoint = { module = "dev.minestom-united.entrypoint:entrypoint", version.ref = "entrypoint" }

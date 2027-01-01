@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import lombok.NoArgsConstructor;
 import lombok.SneakyThrows;
 import net.kyori.adventure.key.Key;
 import org.jetbrains.annotations.Blocking;
@@ -15,8 +16,7 @@ import org.jetbrains.annotations.Nullable;
 import net.cytonic.cytosis.Bootstrappable;
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
-import net.cytonic.cytosis.data.EnvironmentDatabase;
-import net.cytonic.cytosis.data.GlobalDatabase;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.objects.preferences.Preference;
 import net.cytonic.cytosis.data.objects.preferences.PreferenceData;
 import net.cytonic.cytosis.data.objects.preferences.PreferenceRegistry;
@@ -24,12 +24,8 @@ import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.utils.Msg;
 import net.cytonic.cytosis.utils.Preferences;
 
-/**
- * A manager class holding preference data for users. An example is if they are accepting friend requests. Since
- * preferences are pretty small, every online player has their preference data stored here, no matter which server they
- * are connected to.
- */
-@CytosisComponent(dependsOn = {EnvironmentDatabase.class})
+@CytosisComponent(dependsOn = {Database.class})
+@NoArgsConstructor
 public class PreferenceManager implements Bootstrappable {
 
     /**
@@ -38,33 +34,19 @@ public class PreferenceManager implements Bootstrappable {
      */
     public static final PreferenceRegistry PREFERENCE_REGISTRY = new PreferenceRegistry();
     private final Map<UUID, PreferenceData> preferenceData = new ConcurrentHashMap<>();
-    private GlobalDatabase db;
+    private Database db;
 
-    /**
-     * Default constructor
-     */
-    public PreferenceManager() {
-    }
 
     @Override
     public void init() {
-        this.db = Cytosis.get(GlobalDatabase.class);
+        this.db = Cytosis.get(Database.class);
         Preferences.ALL.forEach(PREFERENCE_REGISTRY::write);
     }
 
-    /**
-     * Loads the player's preferences into memory from the database
-     *
-     * @param uuid the player
-     */
     @Blocking
     public void loadPlayerPreferencesNow(UUID uuid, boolean ignoreCache) {
         if (!ignoreCache && preferenceData.containsKey(uuid)) return;
         PreferenceData data = db.loadPlayerPreferences(uuid);
-        if (data == null) {
-            data = new PreferenceData(new ArrayList<>());
-            db.addNewPlayerPreferences(uuid, data);
-        }
         preferenceData.put(uuid, data);
         data.get(Preferences.LISTENING_SNOOPS).snoops().forEach(s -> {
             if (Cytosis.get(SnooperManager.class).getChannel(Key.key(s)) == null) {
@@ -77,37 +59,16 @@ public class PreferenceManager implements Bootstrappable {
         });
     }
 
-    /**
-     * Loads the player's preferences into memory from the database
-     *
-     * @param uuid the player
-     */
     public void loadPlayerPreferences(UUID uuid) {
         Thread.ofVirtual().start(() -> loadPlayerPreferencesNow(uuid, true));
     }
 
-    /**
-     * Writes the players preferences to the database and removes them from memory
-     *
-     * @param uuid the player
-     */
+
     public void unloadPlayerPreferences(UUID uuid) {
         if (!preferenceData.containsKey(uuid)) return;
-        db.persistPlayerPreferences(uuid, preferenceData.get(uuid));
-        preferenceData.remove(uuid);
+        Thread.ofVirtual().start(() -> db.updatePreferences(uuid, preferenceData.remove(uuid)));
     }
 
-
-    /**
-     * Update a player's preference data
-     *
-     * @param uuid  the player to update
-     * @param key   the id of the preference
-     * @param value the preference to set
-     * @param <T>   the type of the preference
-     * @throws IllegalStateException    if the player has no preference data
-     * @throws IllegalArgumentException if the preference is of the incorrect type
-     */
     @SuppressWarnings("unchecked")
     public <T> void updatePlayerPreference_UNSAFE(UUID uuid, Key key, @Nullable T value) {
         Preference<?> entry = PREFERENCE_REGISTRY.get(key);
@@ -124,12 +85,11 @@ public class PreferenceManager implements Bootstrappable {
             PreferenceData data = new PreferenceData(new ArrayList<>());
             data.get(safe);
             preferenceData.put(uuid, data);
-            db.addNewPlayerPreferences(uuid, data);
             return;
         }
 
         preferenceData.get(uuid).set(safe);
-        db.persistPlayerPreferences(uuid, preferenceData.get(uuid));
+        Thread.startVirtualThread(() -> db.updatePreferences(uuid, preferenceData.get(uuid)));
     }
 
     @SneakyThrows
@@ -140,21 +100,12 @@ public class PreferenceManager implements Bootstrappable {
             PreferenceData data = new PreferenceData(new ArrayList<>());
             data.set(preference);
             preferenceData.put(uuid, data);
-            db.addNewPlayerPreferences(uuid, data);
             return;
         }
         preferenceData.get(uuid).set(preference);
-        db.persistPlayerPreferences(uuid, preferenceData.get(uuid));
+        Thread.startVirtualThread(() -> db.updatePreferences(uuid, preferenceData.get(uuid)));
     }
 
-    /**
-     * Gets the preference of a player, with a few more ways of throwing an error.
-     *
-     * @param uuid The player
-     * @param key  the namespace
-     * @param <T>  the type of the preference
-     * @return the player's preference
-     */
     @SuppressWarnings("unchecked")
     public <T> T getPlayerPreference_UNSAFE(UUID uuid, Key key) {
         Preference<T> pref = (Preference<T>) PREFERENCE_REGISTRY.get(key);

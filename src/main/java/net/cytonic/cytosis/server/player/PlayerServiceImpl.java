@@ -6,10 +6,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import dev.minestomunited.entrypoint.player.PlayerData;
 import dev.minestomunited.entrypoint.player.PlayerService;
-import io.ebean.DB;
-import net.minestom.server.entity.PlayerSkin;
 import org.jetbrains.annotations.Blocking;
 import org.jetbrains.annotations.Nullable;
+
+import net.cytonic.cytosis.Cytosis;
+import net.cytonic.cytosis.data.Database;
 
 public class PlayerServiceImpl implements PlayerService {
 
@@ -18,23 +19,12 @@ public class PlayerServiceImpl implements PlayerService {
     @Blocking
     @Override
     public @Nullable PlayerData loadPlayerData(UUID playerId) {
-        return playerDataMap.computeIfAbsent(playerId, k ->
-            DB.find(PlayerDataEntity.class, k));
+        return playerDataMap.computeIfAbsent(playerId, k -> Cytosis.get(Database.class).getPlayer(k));
     }
 
     @Blocking
     @Override
     public void updatePlayerData(PlayerData playerData) {
-        PlayerDataEntity playerDataEntity = new PlayerDataEntity();
-        playerDataEntity.uuid(playerData.uuid());
-        playerDataEntity.username(playerData.username());
-        PlayerSkin skin = playerData.playerSkin();
-        if (skin != null) {
-            playerDataEntity.skinSignature(skin.signature());
-            playerDataEntity.skinTextures(skin.textures());
-        }
-        playerDataEntity.version(playerData.version());
-        playerDataEntity.save();
         playerDataMap.put(playerData.uuid(), playerData);
     }
 

@@ -1,8 +1,10 @@
 package net.cytonic.cytosis.commands.moderation;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import net.kyori.adventure.text.Component;
+import net.minestom.server.command.builder.arguments.ArgumentStringArray;
 import net.minestom.server.command.builder.arguments.ArgumentType;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 
@@ -11,8 +13,7 @@ import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.commands.utils.CommandUtils;
 import net.cytonic.cytosis.commands.utils.CytosisCommand;
 import net.cytonic.cytosis.config.Snoops;
-import net.cytonic.cytosis.data.GlobalDatabase;
-import net.cytonic.cytosis.logging.Logger;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.managers.SnooperManager;
 import net.cytonic.cytosis.player.CytosisPlayer;
 import net.cytonic.cytosis.utils.Msg;
@@ -23,8 +24,10 @@ public class UnmuteCommand extends CytosisCommand {
     public UnmuteCommand() {
         super("unmute");
         setCondition(CommandUtils.IS_MODERATOR);
-        setDefaultExecutor((sender, ignored) -> sender.sendMessage(Msg.mm("<red>Usage: /unmute (player)")));
+        setDefaultExecutor(
+            (sender, ignored) -> sender.sendMessage(Msg.mm("<red>Usage: /unmute <player> <justification>")));
         var playerArg = ArgumentType.Word("target");
+        ArgumentStringArray reasonArg = ArgumentType.StringArray("reason");
         playerArg.setSuggestionCallback((sender, ignored, suggestion) -> {
             if (sender instanceof CytosisPlayer player) {
                 player.sendActionBar(Msg.mm("<green>Fetching muted players..."));
@@ -50,19 +53,21 @@ public class UnmuteCommand extends CytosisCommand {
                 return;
             }
 
-            Component snoop = actor.formattedName().append(Msg.mm("<gray> unmuted ")).append(SnoopUtils.toTarget(uuid))
-                .append(Msg.mm("<gray>."));
+            String reason = String.join(" ", context.get(reasonArg));
 
-            Cytosis.get(GlobalDatabase.class).unmutePlayer(uuid).whenComplete((_, throwable) -> {
-                if (throwable != null) {
-                    Logger.error("Failed to unmute player " + uuid, throwable);
-                    actor.error("An error occurred whilst unmuting %s!", player);
-                    return;
-                }
-                network.getMutedPlayers().remove(uuid);
-                Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_UNMUTE, Msg.snoop(snoop));
-                actor.sendMessage(Msg.greenSplash("UNMUTED", "%s was successfully unmuted!", player));
-            });
-        }, playerArg);
+            Component snoop = actor.formattedName().append(Msg.mm("<gray> unmuted ")).append(SnoopUtils.toTarget(uuid))
+                .append(Msg.mm("<gray> with justification: %s.", reason));
+
+            CompletableFuture.supplyAsync(() -> Cytosis.get(Database.class).unmute(uuid, actor.getUuid(), reason))
+                .thenAccept(b -> {
+                    if (b) {
+                        network.getMutedPlayers().remove(uuid);
+                        Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_UNMUTE, Msg.snoop(snoop));
+                        sender.sendMessage(Msg.greenSplash("UNMUTED", "%s was successfully unmuted!", player));
+                    } else {
+                        actor.error("Failed to unmute!");
+                    }
+                });
+        }, playerArg, reasonArg);
     }
 }

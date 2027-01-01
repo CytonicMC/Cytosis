@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -12,13 +13,14 @@ import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import lombok.NoArgsConstructor;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
 import org.jetbrains.annotations.Nullable;
 
 import net.cytonic.cytosis.Bootstrappable;
 import net.cytonic.cytosis.CytonicNetwork;
 import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.bootstrap.annotations.CytosisComponent;
-import net.cytonic.cytosis.data.GlobalDatabase;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.enums.ChatChannel;
 import net.cytonic.cytosis.data.enums.PlayerRank;
 import net.cytonic.cytosis.data.objects.ChatMessage;
@@ -107,11 +109,11 @@ public class ChatManager implements Bootstrappable {
             return;
         }
 
-        String msg = translateEmojis(originalMessage, player.getTrueRank());
         if (channel == ChatChannel.PRIVATE_MESSAGE) {
-            handlePrivateMessage(msg, player, null);
+            handlePrivateMessage(originalMessage, player, null);
             return;
         }
+        String msg = translateEmojis(originalMessage, player.getTrueRank());
 
         if (!player.canSendToChannel(channel)) {
             player.whoops("You cannot currently send messages on the <gold>%s</gold> channel.", channel.name());
@@ -141,23 +143,21 @@ public class ChatManager implements Bootstrappable {
     }
 
     public void handlePrivateMessage(String message, CytosisPlayer player, @Nullable UUID recipientId) {
-
-        Cytosis.get(GlobalDatabase.class).isMuted(player.getUuid()).whenComplete((muted, throwable) -> {
-            if (throwable != null) {
-                Logger.error("An error occurred whilst checking if the player is muted!", throwable);
+        CompletableFuture.runAsync(() -> {
+            Database db = Cytosis.get(Database.class);
+            if (db.isMuted(player.getUuid())) {
+                player.sendMessage(Msg.formatMuteMessage(db.loadPlayer(player.getUuid()).muteData()));
                 return;
             }
-            if (muted) {
-                player.whoops("You're currently muted.");
-                return;
-            }
-
             sendPrivateMessage(message, player, recipientId);
+        }).exceptionally(throwable -> {
+            Logger.error("Failed to send a private message from " + player.getUuid(), throwable);
+            player.error("An error occurred whilst sending your message!");
+            return null;
         });
     }
 
     private void sendPrivateMessage(String message, CytosisPlayer player, @Nullable UUID recipientId) {
-
         if (recipientId == null) {
             recipientId = openPrivateChannels.getIfPresent(player.getUuid());
             if (recipientId == null) {
@@ -175,10 +175,11 @@ public class ChatManager implements Bootstrappable {
         String recipient = Players.trueMiniName(recipientId);
         String sender = Players.trueMiniName(player.getUuid());
 
-        Component component = Msg.darkAqua("From %s » </dark_aqua>", sender).append(Component.text(message));
+        Component body = renderPlainMessage(message, player.getTrueRank());
+        Component component = Msg.darkAqua("From %s » </dark_aqua>", sender).append(body);
         new ChatMessageNotifyPacket.Packet(Set.of(recipientId), ChatChannel.PRIVATE_MESSAGE, component,
             player.getUuid()).publish();
-        player.sendMessage(Msg.darkAqua("To %s » </dark_aqua>", recipient).append(Component.text(message)));
+        player.sendMessage(Msg.darkAqua("To %s » </dark_aqua>", recipient).append(body));
     }
 
     public void openPrivateMessage(CytosisPlayer player, UUID uuid) {
@@ -194,15 +195,38 @@ public class ChatManager implements Bootstrappable {
     }
 
     public void logMessage(@Nullable UUID recipient, UUID sender, String message, ChatChannel channel) {
-        Thread.ofVirtual().start(() -> {
-            ChatMessage msg = new ChatMessage();
-            msg.setChannel(channel);
-            msg.setSender(sender);
-            msg.setContent(message);
-            msg.setSentAt(Instant.now());
-            msg.setRecipient(recipient);
-            msg.save();
-        });
+        Thread.ofVirtual().start(() -> Cytosis.get(Database.class).logChatMessage(new ChatMessage(
+            Instant.now(), channel, message, sender, recipient
+        )));
+    }
+
+    /**
+     * Renders player input literally, only translating emojis. Player text is never parsed as MiniMessage.
+     */
+    static Component renderPlainMessage(String message, PlayerRank rank) {
+        if (!rank.isHigherOrEqualTo(PlayerRank.SYNAPSE)) return Component.text(message);
+
+        TextComponent.Builder result = Component.text();
+        int literalStart = 0;
+        int i = 0;
+        while (i < message.length()) {
+            Map.Entry<String, String> matched = null;
+            for (Map.Entry<String, String> entry : EMOJIS.entrySet()) {
+                if (message.startsWith(entry.getKey(), i)) {
+                    matched = entry;
+                    break;
+                }
+            }
+            if (matched == null) {
+                i++;
+                continue;
+            }
+            result.append(Component.text(message.substring(literalStart, i)));
+            result.append(Msg.mm("%s", matched.getValue()));
+            i += matched.getKey().length();
+            literalStart = i;
+        }
+        return result.append(Component.text(message.substring(literalStart))).build();
     }
 
     public String translateEmojis(String message, PlayerRank rank) {

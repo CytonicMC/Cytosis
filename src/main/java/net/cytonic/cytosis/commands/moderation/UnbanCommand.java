@@ -1,8 +1,10 @@
 package net.cytonic.cytosis.commands.moderation;
 
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 import net.kyori.adventure.text.Component;
+import net.minestom.server.command.builder.arguments.ArgumentStringArray;
 import net.minestom.server.command.builder.arguments.ArgumentType;
 import net.minestom.server.command.builder.arguments.ArgumentWord;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
@@ -13,8 +15,7 @@ import net.cytonic.cytosis.Cytosis;
 import net.cytonic.cytosis.commands.utils.CommandUtils;
 import net.cytonic.cytosis.commands.utils.CytosisCommand;
 import net.cytonic.cytosis.config.Snoops;
-import net.cytonic.cytosis.data.GlobalDatabase;
-import net.cytonic.cytosis.logging.Logger;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.managers.SnooperManager;
 import net.cytonic.cytosis.player.CytosisPlayer;
 import net.cytonic.cytosis.utils.Msg;
@@ -25,8 +26,10 @@ public class UnbanCommand extends CytosisCommand {
     public UnbanCommand() {
         super("unban");
         setCondition(CommandUtils.IS_MODERATOR);
-        setDefaultExecutor((sender, ignored) -> sender.sendMessage(Msg.mm("<red>Usage: /unban (player)")));
+        setDefaultExecutor(
+            (sender, ignored) -> sender.sendMessage(Msg.mm("<red>Usage: /unban <player> <justification>")));
         ArgumentWord playerArg = getArgumentWord();
+        ArgumentStringArray reasonArg = ArgumentType.StringArray("reason");
         addSyntax((sender, context) -> {
             if (!(sender instanceof CytosisPlayer actor)) return;
 
@@ -42,20 +45,22 @@ public class UnbanCommand extends CytosisCommand {
                 return;
             }
 
-            Component snoop = actor.formattedName().append(Msg.mm("<gray> unbanned ")).append(SnoopUtils.toTarget(uuid))
-                .append(Msg.mm("<gray>."));
+            String reason = String.join(" ", context.get(reasonArg));
 
-            Cytosis.get(GlobalDatabase.class).unbanPlayer(uuid).whenComplete((_, throwable) -> {
-                if (throwable != null) {
-                    Logger.error("Failed to unban player " + uuid, throwable);
-                    actor.error("An error occurred whilst unbanning %s!", player);
-                    return;
-                }
-                network.getBannedPlayers().remove(uuid);
-                Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_UNBAN, Msg.snoop(snoop));
-                actor.sendMessage(Msg.greenSplash("UNBANNED!", "%s was successfully unbanned!", player));
-            });
-        }, playerArg);
+            Component snoop = actor.formattedName().append(Msg.mm("<gray> unbanned ")).append(SnoopUtils.toTarget(uuid))
+                .append(Msg.mm("<gray> with justification: %s.", reason));
+
+            CompletableFuture.supplyAsync(() -> Cytosis.get(Database.class).unban(uuid, actor.getUuid(), reason))
+                .thenAccept(b -> {
+                    if (b) {
+                        network.getBannedPlayers().remove(uuid);
+                        Cytosis.get(SnooperManager.class).sendSnoop(Snoops.PLAYER_UNBAN, Msg.snoop(snoop));
+                        sender.sendMessage(Msg.greenSplash("UNBANNED", "%s was successfully unbanned!", player));
+                    } else {
+                        actor.error("Failed to unban!");
+                    }
+                });
+        }, playerArg, reasonArg);
     }
 
     private static @NotNull ArgumentWord getArgumentWord() {

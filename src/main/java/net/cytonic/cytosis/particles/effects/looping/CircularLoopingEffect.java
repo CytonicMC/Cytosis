@@ -145,7 +145,7 @@ public class CircularLoopingEffect extends LoopingEffect {
         if (radius == cachedRadius) {
             return center.add(cachedPosition);
         }
-        double angle = currentTick * increment;
+        double angle = (currentTick - 1) * increment;
         return center.add(calculatePos(angle));
     }
 }

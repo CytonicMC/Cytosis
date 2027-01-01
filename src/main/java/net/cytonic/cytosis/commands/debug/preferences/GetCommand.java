@@ -4,7 +4,7 @@ import java.util.Set;
 
 import net.kyori.adventure.key.Key;
 import net.minestom.server.command.builder.arguments.ArgumentType;
-import net.minestom.server.command.builder.arguments.minecraft.ArgumentResourceLocation;
+import net.minestom.server.command.builder.arguments.minecraft.ArgumentKey;
 import net.minestom.server.command.builder.suggestion.SuggestionEntry;
 
 import net.cytonic.cytosis.Cytosis;
@@ -20,7 +20,7 @@ class GetCommand extends CytosisCommand {
     GetCommand() {
         super("get");
 
-        ArgumentResourceLocation nodeArg = ArgumentType.ResourceLocation("node");
+        ArgumentKey nodeArg = ArgumentType.Key("node");
         nodeArg.setSuggestionCallback((cmds, cmdc, suggestion) -> {
             if (!(cmds instanceof CytosisPlayer player)) return;
             Set<Key> options = Cytosis.get(PreferenceManager.class).getPreferenceRegistry().keys();

@@ -2,9 +2,9 @@ plugins {
     id("java")
     application
     id("com.gradleup.shadow") version "9.6.1"
-    id("io.freefair.lombok") version "9.8.2"
-    id("dev.minestom-united.minestom-events") version "0.0.3"
-    id("org.graalvm.buildtools.native") version "1.1.16"
+    id("io.freefair.lombok") version "9.8.3"
+    id("dev.minestom-united.minestom-events") version "0.0.4"
+    id("org.graalvm.buildtools.native") version "1.1.20"
     alias(libs.plugins.blossom)
     alias(libs.plugins.indragit)
 }
@@ -66,6 +66,7 @@ graalvmNative {
         named("main") {
             buildArgs(
                 listOf(
+                    "-DSERVER_SECRET=${System.getenv("SERVER_SECRET") ?: "testsecret"}",
                     "--enable-native-access=ALL-UNNAMED", "--enable-monitoring=jfr",
                     "--features=net.cytonic.cytosis.nativeimage.NativeImageFeature",
                     "-H:+UseCompressedReferences", "-R:MaxHeapSize=200m",

@@ -1,11 +1,13 @@
 package net.cytonic.cytosis.protocol.listeners;
 
+import java.util.concurrent.CompletableFuture;
+
 import com.google.errorprone.annotations.Keep;
 import net.kyori.adventure.text.Component;
 
 import net.cytonic.cytosis.CytonicNetwork;
 import net.cytonic.cytosis.Cytosis;
-import net.cytonic.cytosis.data.GlobalDatabase;
+import net.cytonic.cytosis.data.Database;
 import net.cytonic.cytosis.data.enums.PlayerRank;
 import net.cytonic.cytosis.logging.Logger;
 import net.cytonic.cytosis.managers.RankManager;
@@ -28,7 +30,7 @@ public class PlayerRankUpdateNotifyListener implements NotifyListener<Packet> {
             return;
         }
 
-        Cytosis.get(GlobalDatabase.class).getPlayerRank(message.player())
+        CompletableFuture.supplyAsync(() -> Cytosis.get(Database.class).getRank(message.player()))
             .whenComplete((authoritativeRank, throwable) -> {
                 if (throwable != null) {
                     Logger.error("Failed to validate rank update for " + message.player(), throwable);

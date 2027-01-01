@@ -11,7 +11,7 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.serializer.json.JSONComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 
-import net.cytonic.cytosis.data.objects.BanData;
+import net.cytonic.cytosis.data.objects.PunishmentData;
 import net.cytonic.cytosis.player.CytosisPlayer;
 
 /**
@@ -276,18 +276,37 @@ public interface Msg {
      * @param banData the data to format
      * @return the formatted message in Component format
      */
-    static Component formatBanMessage(BanData banData) {
-        if (!banData.isBanned()) {
+    static Component formatBanMessage(PunishmentData banData) {
+        if (!banData.active()) {
             return Component.empty();
         }
 
-        String expiry = banData.expiry() == null ? "Permanent" : DurationParser.unparse(banData.expiry(), " ");
-        return Component.empty()
-            .append(Msg.mm("<red>You are currently banned from the Cytonic Network!").appendNewline().appendNewline())
-            .append(Msg.mm("<gray>Reason:<gray> <white>%s</white>", banData.reason()).appendNewline()).append(
-                Msg.mm("<gray>Expires:</gray> <white>%s</white>", expiry)
-                    .appendNewline().appendNewline()).append(
-                Msg.mm("<gray>Appeal at: </gray><aqua><underlined>https://cytonic.net</underlined></aqua>")
-                    .appendNewline());
+        return Msg.mm("""
+            <red>You are currently banned from the Cytonic Network!
+            
+            <gray>Reason:</gray><white> %s
+            <gray>Expires:</gray><white> %s
+            <gray>Ban ID:</gray><white> %s
+            
+            <gray>Appeal at: </gray><aqua><underlined>https://cytonic.net
+            
+            """, banData.reason(),
+            banData.expiry() == null ? "Never" : DurationParser.unparse(banData.expiry(), " "), banData.id());
+    }
+
+    static Component formatMuteMessage(PunishmentData data) {
+        if (!data.active()) {
+            return Component.empty();
+        }
+
+        return Msg.mm("""
+            <red><st>                                                                                </st>
+            <gray>You are currently muted for <i>%s</i>.
+            <gray>%s
+            
+            <dark_gray>Mute ID: %s
+            <red><st>                                                                                </st>
+            """, data.reason(), data.expiry() == null ? "Your mute is <red>permanent</red>."
+            : "Your mute will expire in <red>" + DurationParser.unparse(data.expiry(), " ") + "</red>.", data.id());
     }
 }
