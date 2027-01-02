@@ -1,10 +1,13 @@
 package net.cytonic.cytosis.managers;
 
+import java.net.MalformedURLException;
+import java.net.URI;
+import java.net.URL;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import com.google.common.cache.Cache;
 import com.google.common.cache.CacheBuilder;
@@ -12,6 +15,9 @@ import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
 import lombok.NoArgsConstructor;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.TextComponent;
+import net.kyori.adventure.text.event.ClickEvent;
+import net.kyori.adventure.text.format.TextDecoration;
 import org.jetbrains.annotations.Nullable;
 
 import net.cytonic.cytosis.Bootstrappable;
@@ -55,6 +61,16 @@ public class ChatManager implements Bootstrappable {
         Map.entry(":cat:", "ᓚᘏᗢ"),
         Map.entry(":)", "❀◕ ‿ ◕❀")
     );
+
+    public static final Pattern URL_MATCH_PATTERN = Pattern.compile("[-a-zA-Z0-9@:%._\\+~#=]{1,256}\\.[a-zA-Z0-9()]{1,6}\\b(?:[-a-zA-Z0-9()@:%_\\+.~#?&\\/\\/=]*)");
+
+    public static final List<String> ALLOWED_DOMAINS = List.of(
+       "cytonic.net",
+       "imgur.com",
+        "youtu.be",
+        "youtube.com"
+    );
+
     private final Cache<UUID, UUID> openPrivateChannels = CacheBuilder.newBuilder()
         .expireAfterWrite(Duration.ofMinutes(5))
         .expireAfterAccess(Duration.ofMinutes(5))
@@ -212,4 +228,69 @@ public class ChatManager implements Bootstrappable {
 
         return result.toString();
     }
+
+    public Component highlightLinks(Component component) {
+        Component c = handleLinkHighlighting(component);
+
+        for (Component child : component.children()) {
+            c = c.append(handleLinkHighlighting(child));
+        }
+
+        return c;
+    }
+
+    private Component handleLinkHighlighting(Component component) {
+        if (!(component instanceof TextComponent textComponent)) {
+            return component; // We don't match in any non text components
+        }
+
+        Component c = Component.empty();
+
+        String input = textComponent.content();
+        int lastEnd = 0;
+
+        Matcher matcher = URL_MATCH_PATTERN.matcher(input);
+
+
+        while (matcher.find()) {
+            String unMatchedPart = input.substring(lastEnd, matcher.start());
+            String matchedPart = matcher.group();
+
+            if (!unMatchedPart.isEmpty()) {
+                c = c.append(textComponent.content(unMatchedPart)); // Copies the original style
+            }
+
+            lastEnd = matcher.end();
+
+            URL url = null;
+
+            if (matchedPart.length() >= 64) {
+                continue; // Link is too big
+            }
+
+            try {
+                url = new URI(matchedPart).toURL();
+            } catch (Exception e) {
+                // Invalid URL so we simply do not care and not match it
+                continue;
+            }
+
+            if(!ALLOWED_DOMAINS.contains(url.getHost()) || url.getPort() != -1 || "https".equals(url.getProtocol())) {
+                continue; // Failed allowed check
+            }
+
+            // Highlight
+            c = c.append
+                (textComponent.content(matchedPart).decorate(TextDecoration.UNDERLINED).clickEvent(ClickEvent.openUrl(url)));
+        }
+
+        String remaining = input.substring(lastEnd);
+
+        if (!remaining.isEmpty()) {
+            c = c.append(textComponent.content(remaining)); // Copies the original style
+        }
+
+        return c;
+    }
+
 }
