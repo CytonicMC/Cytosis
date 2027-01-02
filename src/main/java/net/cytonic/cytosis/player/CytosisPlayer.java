@@ -2,16 +2,18 @@ package net.cytonic.cytosis.player;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.*;
+import java.util.EnumSet;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 
 import dev.minestomunited.entrypoint.minestom.player.NetworkPlayer;
 import io.github.togar2.pvp.player.CombatPlayerImpl;
 import io.opentelemetry.api.common.AttributeKey;
 import io.opentelemetry.api.common.Attributes;
-import net.cytonic.cytosis.player.trait.PlayerSidebarViewer;
-import net.cytonic.cytosis.sidebar.Sidebar;
-import net.cytonic.cytosis.sidebar.SidebarComponent;
-import net.cytonic.cytosis.sidebar.packet.SidebarController;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.ComponentLike;
@@ -48,9 +50,13 @@ import net.cytonic.cytosis.nicknames.NicknameManager;
 import net.cytonic.cytosis.parties.PartyManager;
 import net.cytonic.cytosis.player.trait.Cooldownable;
 import net.cytonic.cytosis.player.trait.Messagable;
+import net.cytonic.cytosis.player.trait.PlayerSidebarViewer;
 import net.cytonic.cytosis.player.trait.Preferable;
 import net.cytonic.cytosis.protocol.publishers.FriendPacketsPublisher;
 import net.cytonic.cytosis.protocol.publishers.SendPlayerToServerPacketPublisher;
+import net.cytonic.cytosis.sidebar.Sidebar;
+import net.cytonic.cytosis.sidebar.SidebarComponent;
+import net.cytonic.cytosis.sidebar.packet.SidebarController;
 import net.cytonic.cytosis.utils.Msg;
 import net.cytonic.cytosis.utils.Preferences;
 import net.cytonic.protocol.data.enums.KickReason;
@@ -63,14 +69,13 @@ import net.cytonic.protocol.impl.objects.FriendApiProtocolObject;
  * managers themselves.
  */
 @SuppressWarnings("unused")
-public class CytosisPlayer extends CombatPlayerImpl implements NetworkPlayer, Preferable, Cooldownable, Messagable, PlayerSidebarViewer<CytosisPlayer> {
+public class CytosisPlayer extends CombatPlayerImpl implements NetworkPlayer, Preferable, Cooldownable, Messagable,
+    PlayerSidebarViewer<CytosisPlayer> {
 
+    private final SidebarController<CytosisPlayer> sidebarController;
+    private final HashSet<SidebarComponent<CytosisPlayer>> visibleSidebarComponents;
     private PlayerRank rank;
-
-    private SidebarController<CytosisPlayer> sidebarController;
-
     private @Nullable Sidebar<CytosisPlayer> currentSidebar;
-    private HashSet<SidebarComponent<CytosisPlayer>> visibleSidebarComponents;
 
     /**
      * Creates a new instance of a player
@@ -507,6 +512,20 @@ public class CytosisPlayer extends CombatPlayerImpl implements NetworkPlayer, Pr
 
     @Override
     public void setCurrentSidebar(@Nullable Sidebar<CytosisPlayer> sidebar) {
+        setCurrentSidebar(sidebar, true);
+    }
+
+    public void setCurrentSidebar(@Nullable Sidebar<CytosisPlayer> sidebar, boolean showComponents) {
         this.currentSidebar = sidebar;
+        if (sidebar == null) {
+            sidebarController.deleteSidebar();
+            return;
+        }
+
+        sidebarController.createSidebar(sidebar.getTitle(this));
+        if (!showComponents) return;
+        for (SidebarComponent<CytosisPlayer> c : sidebar.getComponents()) {
+            displayComponent(c);
+        }
     }
 }
