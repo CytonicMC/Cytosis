@@ -5,31 +5,31 @@ import java.util.HashSet;
 
 import net.kyori.adventure.text.Component;
 import net.minestom.server.entity.Player;
-import org.jetbrains.annotations.NotNull;
-import org.jspecify.annotations.NonNull;
+import org.jetbrains.annotations.NotNullByDefault;
 
 import net.cytonic.cytosis.sidebar.SidebarComponent;
 import net.cytonic.cytosis.sidebar.SidebarViewer;
 import net.cytonic.cytosis.sidebar.packet.SidebarController;
 
-public interface PlayerSidebarViewer<V extends Player & SidebarViewer<@NonNull V>> extends SidebarViewer<@NonNull V> {
+@NotNullByDefault
+public interface PlayerSidebarViewer<V extends Player & SidebarViewer<V>> extends SidebarViewer<V> {
 
-    @NotNull SidebarController<V> getSidebarController();
+    SidebarController<V> getSidebarController();
 
-    @NotNull HashSet<SidebarComponent<@NonNull V>> getVisibleComponents();
+    HashSet<SidebarComponent<V>> getVisibleComponents();
 
     @Override
-    default boolean isViewingComponent(@NotNull SidebarComponent<@NonNull V> component) {
+    default boolean isViewingComponent(SidebarComponent<V> component) {
         return this.getVisibleComponents().contains(component);
     }
 
     @Override
-    default boolean canFitComponent(@NotNull SidebarComponent<@NonNull V> component) {
+    default boolean canFitComponent(SidebarComponent<V> component) {
         return this.getSidebarController().getFurthestLine() + component.getComponentLength() < SidebarController.SIDEBAR_LINE_SIZE;
     }
 
     @Override
-    default boolean forceDisplayComponent(@NotNull SidebarComponent<@NonNull V> component) {
+    default boolean forceDisplayComponent(SidebarComponent<V> component) {
         if (this.isViewingComponent(component) || !this.canFitComponent(component)) {
             return false;
         }
@@ -53,7 +53,7 @@ public interface PlayerSidebarViewer<V extends Player & SidebarViewer<@NonNull V
     }
 
     @Override
-    default boolean hideComponent(@NotNull SidebarComponent<V> component) {
+    default boolean hideComponent(SidebarComponent<V> component) {
         if (!this.isViewingComponent(component)) {
             return false;
         }
@@ -76,7 +76,7 @@ public interface PlayerSidebarViewer<V extends Player & SidebarViewer<@NonNull V
     }
 
     @Override
-    default void updateComponent(@NotNull SidebarComponent<V> component) {
+    default void updateComponent(SidebarComponent<V> component) {
         if (!this.isViewingComponent(component)) {
             return;
         }
