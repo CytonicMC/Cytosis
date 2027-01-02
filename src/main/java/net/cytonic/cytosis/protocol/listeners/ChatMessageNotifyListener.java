@@ -27,6 +27,9 @@ public class ChatMessageNotifyListener implements NotifyListener<Packet> {
 
         Component component = message.message();
 
+        // Highlight links here
+        Component highlighed_component = Cytosis.get(ChatManager.class).highlightLinks(component);
+
         Set<UUID> recipients;
         if (channel.isSupportsSelectiveRecipients()) {
             recipients = message.recipients();
@@ -45,7 +48,7 @@ public class ChatMessageNotifyListener implements NotifyListener<Packet> {
             if (player.getPreference(Preferences.CHAT_MESSAGE_PING)) {
                 player.playSound(sound);
             }
-            player.sendMessage(component);
+            player.sendMessage(highlighed_component);
             if (channel == ChatChannel.PRIVATE_MESSAGE) {
                 Cytosis.get(ChatManager.class).openPrivateMessage(player, message.sender());
             }
